@@ -1408,6 +1408,14 @@
           </div>
 
           <div class="toggle-row">
+            <span>Bunyi alert kiraan detik</span>
+            <label class="switch">
+              <input id="countdownSoundToggle" type="checkbox" checked />
+              <span class="slider-switch"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
             <span>Auto-skrol bila mula rakam</span>
             <label class="switch">
               <input id="autoScrollToggle" type="checkbox" checked />
@@ -1483,6 +1491,7 @@
         lBoxHeight: 70,
         lBoxWidth: 62,
         resolution: 1080,
+        countdownSound: true,
         opacity: 58,
         countdown: 3,
         frame: 'off',
@@ -1582,6 +1591,7 @@
       const posVal = document.getElementById('posVal');
       const frameVal = document.getElementById('frameVal');
       const autoScrollToggle = document.getElementById('autoScrollToggle');
+      const countdownSoundToggle = document.getElementById('countdownSoundToggle');
       const mirrorCamToggle = document.getElementById('mirrorCamToggle');
       const mirrorTextToggle = document.getElementById('mirrorTextToggle');
 
@@ -1768,6 +1778,7 @@
 
         // Switches
         autoScrollToggle.checked = state.autoScrollOnRecord;
+        countdownSoundToggle.checked = state.countdownSound;
         mirrorCamToggle.checked = state.mirrorCam;
         mirrorTextToggle.checked = state.mirrorText;
 
@@ -2316,6 +2327,45 @@
         }
       }
 
+// Countdown alert sounds (generated with Web Audio, no audio files needed)
+      let sfxCtx = null;
+
+      function ensureSfx() {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!sfxCtx) {
+          try { sfxCtx = new AC(); } catch (e) { return null; }
+        }
+        if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
+        return sfxCtx;
+      }
+
+      function playTone(freq, durMs, vol, type) {
+        if (!state.countdownSound) return;
+        const ctx = ensureSfx();
+        if (!ctx) return;
+        const t0 = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durMs / 1000);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + durMs / 1000 + 0.03);
+      }
+
+      function playTick() { playTone(880, 170, 0.5, 'sine'); }
+
+      function playGo() {
+        // Two quick rising notes, a bit louder, so it clearly says "recording now"
+        playTone(1175, 130, 0.65, 'triangle');
+        setTimeout(() => playTone(1568, 200, 0.65, 'triangle'), 120);
+      }
+
       function handleShutterClick() {
         if (isCountingDown) {
           clearInterval(countdownTimer);
@@ -2342,17 +2392,23 @@
         let remaining = state.countdown;
         countdownNum.textContent = remaining;
         countdownOverlay.classList.add('visible');
+        playTick();
 
         countdownTimer = setInterval(() => {
           remaining -= 1;
           if (remaining <= 0) {
             clearInterval(countdownTimer);
-            countdownTimer = null;
-            isCountingDown = false;
             countdownOverlay.classList.remove('visible');
-            beginRecording();
+            playGo();
+            // Start recording only after the "go" sound ends, so it is not picked up by the mic
+            countdownTimer = setTimeout(() => {
+              countdownTimer = null;
+              isCountingDown = false;
+              beginRecording();
+            }, state.countdownSound ? 380 : 0);
           } else {
             countdownNum.textContent = remaining;
+            playTick();
           }
         }, 1000);
       }
@@ -2496,6 +2552,14 @@
           applyUIState();
           persistState();
         });
+      });
+
+      countdownSoundToggle.addEventListener('change', (e) => {
+        state.countdownSound = e.target.checked;
+        persistState();
+        if (state.countdownSound) {
+          playTick(); // preview so the user can hear the volume
+        }
       });
 
       autoScrollToggle.addEventListener('change', (e) => {
