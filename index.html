@@ -217,8 +217,8 @@
       transform: translateX(-50%);
       width: min(92%, 680px);
       height: 36%;
-      min-height: 156px;
-      max-height: 62%;
+      min-height: 90px;
+      max-height: 88%;
       z-index: 15;
       border-radius: var(--radius);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -397,6 +397,103 @@
       pointer-events: none;
       white-space: nowrap;
       transition: opacity 0.2s ease;
+    }
+
+    /* Mic level meter */
+    .mic-meter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(18, 20, 24, 0.72);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity 0.2s ease;
+    }
+
+    .mic-meter.off {
+      opacity: 0.4;
+    }
+
+    .mic-bar {
+      width: 3px;
+      height: 20px;
+      border-radius: 2px;
+      background: var(--ok);
+      transform: scaleY(0.12);
+      transform-origin: center;
+      transition: background 0.1s ease;
+    }
+
+    .mic-bar.hot {
+      background: var(--amber);
+    }
+
+    .mic-bar.peak {
+      background: var(--accent);
+    }
+
+    /* Script quick tools inside drag bar */
+    .shell-tools {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .shell-tool {
+      min-width: 28px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .shell-tool:active {
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    /* Corner handle to resize the script box */
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 34px;
+      height: 34px;
+      z-index: 6;
+      cursor: nwse-resize;
+      touch-action: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 7px;
+    }
+
+    .resize-handle svg {
+      width: 14px;
+      height: 14px;
+      stroke: rgba(255, 255, 255, 0.7);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    .prompter-shell.resizing {
+      border-color: rgba(255, 255, 255, 0.48);
+      transition: none;
     }
 
     /* Camera unavailable banner */
@@ -988,6 +1085,10 @@
         <span id="statusText">Sedia</span>
       </div>
 
+      <div id="micMeter" class="mic-meter" title="Paras bunyi mikrofon" aria-hidden="true">
+        <span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span>
+      </div>
+
       <div class="top-actions">
         <button id="togglePrompterBtn" class="icon-btn active" type="button" title="Tunjuk atau sorok skrip" aria-label="Tunjuk atau sorok skrip">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -1004,6 +1105,10 @@
     <!-- Teleprompter overlay -->
     <div id="prompterShell" class="prompter-shell">
       <div id="prompterDragBar" class="prompter-drag-bar" title="Seret untuk alih kedudukan teleprompter" aria-label="Seret untuk alih kedudukan">
+        <div class="shell-tools">
+          <button id="fontDownBtn" class="shell-tool" type="button" title="Kecilkan tulisan" aria-label="Kecilkan tulisan">A&minus;</button>
+          <button id="fontUpBtn" class="shell-tool" type="button" title="Besarkan tulisan" aria-label="Besarkan tulisan">A+</button>
+        </div>
         <span class="drag-grip"></span>
         <button id="resetPosBtn" class="prompter-reset-pos" type="button" title="Kembali ke posisi asal" aria-label="Kembali ke posisi asal">
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -1017,6 +1122,9 @@
         </div>
         <div class="prompter-fade-bottom"></div>
         <div class="prompter-hint" id="prompterHint">Ketik skrip untuk mula/jeda</div>
+      </div>
+      <div id="resizeHandle" class="resize-handle" title="Seret untuk besar/kecilkan kotak skrip" aria-label="Besar atau kecilkan kotak skrip">
+        <svg viewBox="0 0 24 24"><line x1="22" y1="8" x2="8" y2="22"/><line x1="22" y1="15" x2="15" y2="22"/></svg>
       </div>
     </div>
 
@@ -1095,7 +1203,7 @@
               <span>Saiz Fon</span>
               <span id="fontSizeVal">28 px</span>
             </div>
-            <input id="fontSizeSlider" type="range" min="18" max="52" value="28" />
+            <input id="fontSizeSlider" type="range" min="14" max="96" value="28" />
           </div>
 
           <div class="setting-item">
@@ -1103,7 +1211,15 @@
               <span>Tinggi Kotak Skrip</span>
               <span id="boxHeightVal">36%</span>
             </div>
-            <input id="boxHeightSlider" type="range" min="22" max="62" value="36" />
+            <input id="boxHeightSlider" type="range" min="15" max="85" value="36" />
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-top">
+              <span>Lebar Kotak Skrip</span>
+              <span id="boxWidthVal">92%</span>
+            </div>
+            <input id="boxWidthSlider" type="range" min="40" max="100" value="92" />
           </div>
 
           <div class="setting-item">
@@ -1233,6 +1349,7 @@
         speed: 48,
         fontSize: 28,
         boxHeight: 36,
+        boxWidth: 92,
         opacity: 58,
         countdown: 3,
         frame: 'off',
@@ -1316,6 +1433,13 @@
       const fontSizeVal = document.getElementById('fontSizeVal');
       const boxHeightSlider = document.getElementById('boxHeightSlider');
       const boxHeightVal = document.getElementById('boxHeightVal');
+      const boxWidthSlider = document.getElementById('boxWidthSlider');
+      const boxWidthVal = document.getElementById('boxWidthVal');
+      const micMeter = document.getElementById('micMeter');
+      const micBars = Array.from(document.querySelectorAll('.mic-bar'));
+      const fontDownBtn = document.getElementById('fontDownBtn');
+      const fontUpBtn = document.getElementById('fontUpBtn');
+      const resizeHandle = document.getElementById('resizeHandle');
       const opacitySlider = document.getElementById('opacitySlider');
       const opacityVal = document.getElementById('opacityVal');
       const countdownVal = document.getElementById('countdownVal');
@@ -1449,9 +1573,13 @@
         fontSizeVal.textContent = state.fontSize + ' px';
 
         prompterShell.style.height = state.boxHeight + '%';
+        prompterShell.style.width = state.boxWidth + '%';
+        prompterShell.style.maxWidth = state.boxWidth === 92 ? '680px' : 'none';
         applyPrompterPosition();
         boxHeightSlider.value = state.boxHeight;
         boxHeightVal.textContent = state.boxHeight + '%';
+        boxWidthSlider.value = state.boxWidth;
+        boxWidthVal.textContent = state.boxWidth + '%';
 
         const alpha = (state.opacity / 100).toFixed(2);
         prompterShell.style.background = 'rgba(10, 11, 13, ' + alpha + ')';
@@ -1518,6 +1646,97 @@
         }
       }
 
+      // Mic level meter (animated bars driven by live microphone input)
+      let audioCtx = null;
+      let micSource = null;
+      let micAnalyser = null;
+      let micData = null;
+      let meterRaf = null;
+      const BAND_EDGES = [1, 3, 5, 8, 12, 17, 24, 34];
+      const barLevels = new Array(7).fill(0);
+
+      function teardownMicMeter() {
+        if (meterRaf) {
+          cancelAnimationFrame(meterRaf);
+          meterRaf = null;
+        }
+        try { if (micSource) micSource.disconnect(); } catch (e) {}
+        try { if (audioCtx) audioCtx.close(); } catch (e) {}
+        micSource = null;
+        micAnalyser = null;
+        audioCtx = null;
+        micBars.forEach((b) => {
+          b.style.transform = 'scaleY(0.12)';
+          b.className = 'mic-bar';
+        });
+      }
+
+      function drawMicMeter() {
+        meterRaf = requestAnimationFrame(drawMicMeter);
+        const live = state.micEnabled && micAnalyser;
+        micMeter.classList.toggle('off', !state.micEnabled);
+        if (live) micAnalyser.getByteFrequencyData(micData);
+        for (let i = 0; i < micBars.length; i++) {
+          let target = 0.12;
+          if (live) {
+            let sum = 0;
+            const from = BAND_EDGES[i];
+            const to = BAND_EDGES[i + 1];
+            for (let j = from; j < to; j++) sum += micData[j];
+            const avg = sum / (to - from) / 255;
+            target = Math.max(0.12, Math.min(1, avg * 1.6));
+          }
+          // Fast attack, slower release so the bars feel smooth
+          barLevels[i] = target > barLevels[i] ? target : barLevels[i] * 0.82 + target * 0.18;
+          const v = barLevels[i];
+          micBars[i].style.transform = 'scaleY(' + v.toFixed(3) + ')';
+          micBars[i].className = 'mic-bar' + (v > 0.9 ? ' peak' : v > 0.7 ? ' hot' : '');
+        }
+      }
+
+      function setupMicMeter() {
+        teardownMicMeter();
+        if (!stream || stream.getAudioTracks().length === 0) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        try {
+          audioCtx = new AC();
+          micSource = audioCtx.createMediaStreamSource(new MediaStream([stream.getAudioTracks()[0]]));
+          micAnalyser = audioCtx.createAnalyser();
+          micAnalyser.fftSize = 256;
+          micAnalyser.smoothingTimeConstant = 0.55;
+          micSource.connect(micAnalyser); // not connected to speakers, so no echo
+          micData = new Uint8Array(micAnalyser.frequencyBinCount);
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          meterRaf = requestAnimationFrame(drawMicMeter);
+        } catch (e) {
+          teardownMicMeter();
+        }
+      }
+
+      function resumeAudio() {
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+      document.addEventListener('pointerdown', resumeAudio, { passive: true });
+      document.addEventListener('keydown', resumeAudio);
+
+      // Script font size, keeping the reading position in place
+      function setFontSize(value, silent) {
+        const next = Math.max(14, Math.min(96, Math.round(value)));
+        const maxBefore = Math.max(1, prompterViewport.scrollHeight - prompterViewport.clientHeight);
+        const ratio = prompterViewport.scrollTop / maxBefore;
+        state.fontSize = next;
+        prompterTrack.style.setProperty('--script-size', next + 'px');
+        eyelineBar.style.setProperty('--script-size', next + 'px');
+        fontSizeSlider.value = next;
+        fontSizeVal.textContent = next + ' px';
+        const maxAfter = Math.max(0, prompterViewport.scrollHeight - prompterViewport.clientHeight);
+        prompterViewport.scrollTop = ratio * maxAfter;
+        scrollFloat = prompterViewport.scrollTop;
+        persistState();
+        if (!silent) showToast('Saiz tulisan ' + next + ' px');
+      }
+
       // Camera initialization
       async function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1547,6 +1766,7 @@
           cameraVideo.muted = true;
           await cameraVideo.play().catch(() => {});
           applyMicState();
+          setupMicMeter();
           cameraFallback.classList.remove('visible');
           if (!isRecording) {
             statusDot.className = 'status-dot ready';
@@ -1566,6 +1786,7 @@
       }
 
       function stopCameraStream() {
+        teardownMicMeter();
         if (stream) {
           stream.getTracks().forEach((t) => t.stop());
           stream = null;
@@ -1927,10 +2148,25 @@
       });
 
       fontSizeSlider.addEventListener('input', (e) => {
-        state.fontSize = Number(e.target.value);
-        prompterTrack.style.setProperty('--script-size', state.fontSize + 'px');
-        eyelineBar.style.setProperty('--script-size', state.fontSize + 'px');
-        fontSizeVal.textContent = state.fontSize + ' px';
+        setFontSize(Number(e.target.value), true);
+      });
+
+      fontDownBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setFontSize(state.fontSize - 2);
+      });
+
+      fontUpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setFontSize(state.fontSize + 2);
+      });
+
+      boxWidthSlider.addEventListener('input', (e) => {
+        state.boxWidth = Number(e.target.value);
+        prompterShell.style.width = state.boxWidth + '%';
+        prompterShell.style.maxWidth = state.boxWidth === 92 ? '680px' : 'none';
+        boxWidthVal.textContent = state.boxWidth + '%';
+        applyPrompterPosition();
         persistState();
       });
 
@@ -2036,6 +2272,12 @@
           quickSpeedSlider.value = state.speed;
           quickSpeedValue.textContent = state.speed;
           persistState();
+        } else if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setFontSize(state.fontSize + 2);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          setFontSize(state.fontSize - 2);
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
           state.speed = Math.max(10, state.speed - 5);
@@ -2059,7 +2301,7 @@
       let dragOffsetY = 0;
 
       prompterDragBar.addEventListener('pointerdown', (e) => {
-        if (e.target && e.target.closest('#resetPosBtn')) return;
+        if (e.target && e.target.closest('#resetPosBtn, .shell-tool')) return;
         e.preventDefault();
         const rect = prompterShell.getBoundingClientRect();
         isDraggingPrompter = true;
@@ -2121,6 +2363,68 @@
           persistState();
         });
       });
+
+      // Resize the script box by dragging the corner handle
+      let isResizing = false;
+      let rsStartX = 0;
+      let rsStartY = 0;
+      let rsStartW = 0;
+      let rsStartH = 0;
+
+      resizeHandle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = prompterShell.getBoundingClientRect();
+        isResizing = true;
+        rsStartX = e.clientX;
+        rsStartY = e.clientY;
+        rsStartW = rect.width;
+        rsStartH = rect.height;
+        // Pin the box at its current spot so only the right/bottom edges move
+        state.posMode = 'custom';
+        state.customX = Math.round(rect.left);
+        state.customY = Math.round(rect.top);
+        prompterShell.style.left = rect.left + 'px';
+        prompterShell.style.top = rect.top + 'px';
+        prompterShell.style.bottom = 'auto';
+        prompterShell.style.transform = 'none';
+        prompterShell.style.maxWidth = 'none';
+        prompterShell.classList.add('resizing');
+        try { resizeHandle.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      resizeHandle.addEventListener('pointermove', (e) => {
+        if (!isResizing) return;
+        e.preventDefault();
+        const rect = prompterShell.getBoundingClientRect();
+        const maxW = Math.max(180, window.innerWidth - rect.left - 8);
+        const maxH = Math.max(90, window.innerHeight - rect.top - 138);
+        const w = Math.min(maxW, Math.max(180, rsStartW + (e.clientX - rsStartX)));
+        const h = Math.min(maxH, Math.max(90, rsStartH + (e.clientY - rsStartY)));
+        prompterShell.style.width = w + 'px';
+        prompterShell.style.height = h + 'px';
+      });
+
+      function endResize(e) {
+        if (!isResizing) return;
+        isResizing = false;
+        prompterShell.classList.remove('resizing');
+        try { resizeHandle.releasePointerCapture(e.pointerId); } catch (err) {}
+        const rect = prompterShell.getBoundingClientRect();
+        state.boxWidth = Math.max(40, Math.min(100, Math.round((rect.width / window.innerWidth) * 100)));
+        state.boxHeight = Math.max(15, Math.min(85, Math.round((rect.height / window.innerHeight) * 100)));
+        prompterShell.style.width = state.boxWidth + '%';
+        prompterShell.style.height = state.boxHeight + '%';
+        boxWidthSlider.value = state.boxWidth;
+        boxWidthVal.textContent = state.boxWidth + '%';
+        boxHeightSlider.value = state.boxHeight;
+        boxHeightVal.textContent = state.boxHeight + '%';
+        applyPrompterPosition();
+        persistState();
+      }
+
+      resizeHandle.addEventListener('pointerup', endResize);
+      resizeHandle.addEventListener('pointercancel', endResize);
 
       window.addEventListener('resize', () => {
         applyPrompterPosition();
