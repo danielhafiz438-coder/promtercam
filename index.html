@@ -58,12 +58,16 @@
     /* Live camera layer */
     #cameraVideo {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      display: block;
       width: 100%;
       height: 100%;
+      max-width: none;
+      max-height: none;
       object-fit: cover;
+      object-position: center;
       background: #0a0b0d;
-      transition: transform 0.25s ease;
     }
 
     #cameraVideo.mirrored {
@@ -1562,7 +1566,7 @@
       }
 
       // DOM refs
-      const cameraVideo = document.getElementById('cameraVideo');
+      let cameraVideo = document.getElementById('cameraVideo');
       const cameraFallback = document.getElementById('cameraFallback');
       const fallbackMsg = document.getElementById('fallbackMsg');
       const retryCameraBtn = document.getElementById('retryCameraBtn');
@@ -1643,6 +1647,7 @@
 
       // Runtime state
       let stream = null;
+      let cameraBusy = false;
       let mediaRecorder = null;
       let recordedChunks = [];
       let recordedBlob = null;
@@ -1806,8 +1811,7 @@
         prompterTrack.classList.toggle('mirrored-text', state.mirrorText);
 
         // Mirror camera preview for front lens
-        const shouldMirror = state.facingMode === 'user' && state.mirrorCam;
-        cameraVideo.classList.toggle('mirrored', shouldMirror);
+        applyCameraMirror();
 
         // Frame guide
         frameBox.className = 'frame-box';
@@ -1961,7 +1965,9 @@
       }
 
       function resConstraints(h) {
-        return { width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h } };
+        const long = Math.round(h * 16 / 9);
+        const portrait = window.innerHeight > window.innerWidth;
+        return { width: { ideal: portrait ? h : long }, height: { ideal: portrait ? long : h } };
       }
 
       function pickEffectiveRes(list) {
@@ -2010,7 +2016,7 @@
       }
 
       async function tryExact(track, w, h) {
-        const attempts = [[w, h], [h, w]];
+        const attempts = window.innerHeight > window.innerWidth ? [[h, w], [w, h]] : [[w, h], [h, w]];
         for (const a of attempts) {
           try {
             await track.applyConstraints({ width: { exact: a[0] }, height: { exact: a[1] } });
@@ -2051,6 +2057,10 @@
       }
 
       async function chooseResolution(h) {
+        if (cameraBusy) {
+          showToast('Tunggu kamera sedia dahulu');
+          return;
+        }
         if (isRecording || isCountingDown) {
           showToast('Berhenti rakam dahulu untuk tukar resolusi');
           return;
@@ -2059,16 +2069,9 @@
         effectiveRes = h;
         persistState();
         renderResChips();
-        const track = stream && stream.getVideoTracks()[0];
-        if (!track) return;
-        try { await track.applyConstraints(resConstraints(h)); } catch (e) {}
-        const st = track.getSettings ? track.getSettings() : {};
-        const lo = Math.min(st.width || 0, st.height || 0);
-        if (Math.abs(lo - h) > 16) {
-          await startCamera(); // some browsers need a fresh stream to change resolution
+        if (stream && await startCamera()) {
+          showToast('Resolusi ' + resLabel(effectiveRes || h));
         }
-        updateResInfo();
-        showToast('Resolusi ' + resLabel(h));
       }
 
       function recorderBitrate() {
@@ -2082,18 +2085,66 @@
         return 2500000;
       }
 
+      // Explicit cover sizing avoids a stale native video layout after iOS camera switches.
+      function applyCameraMirror() {
+        cameraVideo.classList.toggle('mirrored', state.facingMode === 'user' && state.mirrorCam);
+      }
+
+      function fitCameraPreview() {
+        const container = cameraVideo.parentElement;
+        const vw = cameraVideo.videoWidth;
+        const vh = cameraVideo.videoHeight;
+        const cw = container && container.clientWidth;
+        const ch = container && container.clientHeight;
+        if (!vw || !vh || !cw || !ch) return;
+        const scale = Math.max(cw / vw, ch / vh);
+        const w = Math.ceil(vw * scale);
+        const h = Math.ceil(vh * scale);
+        cameraVideo.style.width = w + 'px';
+        cameraVideo.style.height = h + 'px';
+        cameraVideo.style.left = (cw - w) / 2 + 'px';
+        cameraVideo.style.top = (ch - h) / 2 + 'px';
+        // The element now matches the actual frame aspect ratio, so native object-fit
+        // does not need to crop or scale the camera a second time.
+        cameraVideo.style.objectFit = 'fill';
+      }
+
+      function attachCameraPreview() {
+        // A fresh element resets the native video renderer when the lens/resolution changes.
+        const preview = cameraVideo.cloneNode(false);
+        preview.removeAttribute('style');
+        preview.removeAttribute('src');
+        cameraVideo.replaceWith(preview);
+        cameraVideo = preview;
+        preview.autoplay = true;
+        preview.playsInline = true;
+        preview.muted = true;
+        applyCameraMirror();
+        for (const event of ['loadedmetadata', 'loadeddata', 'resize', 'playing']) {
+          preview.addEventListener(event, fitCameraPreview);
+        }
+        preview.srcObject = stream;
+      }
+
       // Camera initialization
       async function startCamera() {
+        if (cameraBusy || isRecording || isCountingDown) return false;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           cameraFallback.classList.add('visible');
           fallbackMsg.textContent = 'Pelayar ini tidak menyokong akses kamera terus. Pastikan dibuka melalui HTTPS di Safari atau Chrome.';
           statusDot.className = 'status-dot';
           statusText.textContent = 'Tiada kamera';
-          return;
+          return false;
         }
 
-        stopCameraStream();
+        cameraBusy = true;
+        flipCameraBtn.disabled = true;
+        statusDot.className = 'status-dot';
+        statusText.textContent = 'Memuat...';
         try {
+          stopCameraStream();
+          const known = supportedRes[state.facingMode];
+          const requestedRes = (known && pickEffectiveRes(known)) || state.resolution;
           const constraints = {
             audio: {
               echoCancellation: true,
@@ -2101,26 +2152,30 @@
             },
             video: {
               facingMode: { ideal: state.facingMode },
-              width: { ideal: Math.round(state.resolution * 16 / 9) },
-              height: { ideal: state.resolution }
+              ...resConstraints(requestedRes)
             }
           };
 
           stream = await navigator.mediaDevices.getUserMedia(constraints);
-          cameraVideo.srcObject = stream;
-          cameraVideo.muted = true;
-          await cameraVideo.play().catch(() => {});
           applyMicState();
+          // Finish probing before connecting the preview; intermediate camera modes
+          // must not resize the live video renderer or overlap another lens switch.
+          try { await probeResolutions(); } catch (e) { updateResInfo(); }
+          attachCameraPreview();
+          await cameraVideo.play().catch(() => {});
+          fitCameraPreview();
+          requestAnimationFrame(fitCameraPreview);
           setupMicMeter();
           updateResInfo();
-          probeResolutions();
           cameraFallback.classList.remove('visible');
           if (!isRecording) {
             statusDot.className = 'status-dot ready';
             statusText.textContent = 'Sedia';
           }
           requestWakeLock();
+          return true;
         } catch (err) {
+          stopCameraStream();
           cameraFallback.classList.add('visible');
           if (err && err.name === 'NotAllowedError') {
             fallbackMsg.textContent = 'Izin kamera atau mikrofon ditolak. Sila benarkan dalam tetapan pelayar dan cuba semula.';
@@ -2129,11 +2184,17 @@
           }
           statusDot.className = 'status-dot';
           statusText.textContent = 'Mod skrip';
+          return false;
+        } finally {
+          cameraBusy = false;
+          flipCameraBtn.disabled = false;
         }
       }
 
       function stopCameraStream() {
         teardownMicMeter();
+        cameraVideo.pause();
+        cameraVideo.srcObject = null;
         if (stream) {
           stream.getTracks().forEach((t) => t.stop());
           stream = null;
@@ -2423,6 +2484,10 @@
           stopRecording();
           return;
         }
+        if (cameraBusy) {
+          showToast('Tunggu kamera sedia dahulu');
+          return;
+        }
         if (!stream) {
           startCamera();
           showToast('Sila benarkan akses kamera dahulu');
@@ -2492,15 +2557,16 @@
       });
 
       flipCameraBtn.addEventListener('click', async () => {
-        if (isRecording) {
-          showToast('Hentikan rakaman sebelum tukar kamera');
+        if (cameraBusy) return;
+        if (isRecording || isCountingDown) {
+          showToast('Hentikan rakaman atau kira detik sebelum tukar kamera');
           return;
         }
         state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
-        applyUIState();
         persistState();
-        await startCamera();
-        showToast(state.facingMode === 'user' ? 'Kamera depan' : 'Kamera belakang');
+        if (await startCamera()) {
+          showToast(state.facingMode === 'user' ? 'Kamera depan' : 'Kamera belakang');
+        }
       });
 
       prompterViewport.addEventListener('click', toggleScroll);
@@ -2828,9 +2894,14 @@
         applyPrompterSize();
         applyPrompterPosition();
         syncSizeUI();
+        fitCameraPreview();
       }
 
       window.addEventListener('resize', onLayoutChange);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCameraPreview);
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(fitCameraPreview).observe(cameraVideo.parentElement);
+      }
       if (landscapeMQ.addEventListener) landscapeMQ.addEventListener('change', onLayoutChange);
       else if (landscapeMQ.addListener) landscapeMQ.addListener(onLayoutChange);
 
