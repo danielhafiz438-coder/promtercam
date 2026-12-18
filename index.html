@@ -1026,6 +1026,8 @@
       padding: 16px;
     }
 
+    .modal-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #lastRecordingBtn[hidden], .save-actions [hidden] { display: none !important; }
     .modal-backdrop.open {
       display: flex;
     }
@@ -1033,6 +1035,8 @@
     .modal {
       width: min(100%, 480px);
       max-height: 90vh;
+      max-height: calc(100% - var(--safe-top) - var(--safe-bottom));
+      overscroll-behavior: contain;
       overflow-y: auto;
       background: var(--surface-solid);
       border: 1px solid var(--border);
@@ -1057,7 +1061,9 @@
 
     #previewVideo {
       width: 100%;
-      max-height: 50vh;
+      max-height: 42vh;
+      max-height: 42dvh;
+      flex-shrink: 0;
       border-radius: 12px;
       background: #000;
     }
@@ -1504,6 +1510,7 @@
               <span class="slider-switch"></span>
             </label>
           </div>
+          <button id="lastRecordingBtn" class="btn" type="button" hidden>Rakaman terakhir — simpan atau kongsi</button>
           <div id="installPanel">
             <button class="btn" id="installApp" type="button" hidden>Pasang PrompterCam</button>
             <details id="installNote">
@@ -1527,10 +1534,10 @@
           </button>
         </div>
 
-        <video id="previewVideo" controls playsinline></video>
+        <video id="previewVideo" controls playsinline preload="metadata"></video>
 
         <div class="meta-row" style="justify-content: center;">
-          <span id="previewMeta">00:00</span>
+          <span id="previewMeta" role="status">00:00</span>
         </div>
 
         <div class="save-actions">
@@ -1540,7 +1547,7 @@
         </div>
 
         <p class="save-note">
-          Di iPhone Safari, tekan <strong>Kongsi / Simpan ke Photos</strong> dan pilih <strong>Save Video</strong> untuk terus masuk ke galeri Photos. Di Android, tekan <strong>Muat Turun ke Telefon</strong>.
+          Di iPhone, pilih <strong>Save Video</strong> atau <strong>Save to Files</strong> dalam menu Kongsi. Jika menu Kongsi tidak tersedia, gunakan Muat Turun. Simpan sebelum menutup app atau memulakan rakaman baharu.
         </p>
       </div>
     </div>
@@ -1690,7 +1697,10 @@
       let cameraBusy = false;
       const fitButtons = document.querySelectorAll('#fitChips .chip');
       let mediaRecorder = null;
-      let recordedChunks = [];
+      let recordingSession = null;
+      let recoveryNeeded = false;
+      let recoveryTimer = null;
+      const lastRecordingBtn = document.getElementById('lastRecordingBtn');
       let recordedBlob = null;
       let recordedFile = null;
       let recordedUrl = null;
@@ -2093,12 +2103,12 @@
         if (!ios) return;
         const ctx = cameraCanvas.getContext('2d', { alpha: false });
         if (!ctx) return;
-        const callbacks = typeof video.requestVideoFrameCallback === 'function';
-        let id, stopped = false, last = -Infinity;
+        let id, stopped = false, last = -Infinity, resizeTimer = null;
         const container = cameraCanvas.parentElement;
         let width, height;
         function paint() {
-          if (stopped || video !== cameraVideo || !cameraReady() || document.hidden || !width || !height) return;
+          if (stopped || video !== cameraVideo || document.hidden || finishing || previewBackdrop.classList.contains('open') || !width || !height) return;
+          if (!cameraReady()) return;
           try {
             if (cameraCanvas.width !== width) cameraCanvas.width = width;
             if (cameraCanvas.height !== height) cameraCanvas.height = height;
@@ -2106,21 +2116,29 @@
             cameraCanvas.classList.add('visible');
           } catch { cameraCanvas.classList.remove('visible'); }
         }
-        function resize() {
+        function resizeNow() {
+          resizeTimer = null;
           const cw = container.clientWidth, ch = container.clientHeight;
-          if (!cw || !ch) return;
-          const scale = Math.min(window.devicePixelRatio || 1, 1440 / Math.max(cw, ch));
+          if (!cw || !ch || stopped) return;
+          const scale = Math.min(window.devicePixelRatio || 1, (isRecording ? 960 : 1440) / Math.max(cw, ch));
           width = Math.round(cw * scale);
           height = Math.round(ch * scale);
           paint();
         }
+        function resize() {
+          clearTimeout(resizeTimer);
+          // Avoid allocating a new GPU bitmap for every intermediate rotation size.
+          cameraCanvas.classList.remove('visible');
+          resizeTimer = setTimeout(resizeNow, 160);
+        }
         function draw(now) {
           if (stopped || video !== cameraVideo) return;
-          if (now - last >= 31) {
+          if (!resizeTimer && now - last >= (isRecording ? 42 : 33)) {
             paint();
             last = now;
           }
-          id = callbacks ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
+          // rAF is independent of WebKit's video-frame callback surviving rotation.
+          id = requestAnimationFrame(draw);
         }
         const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
         observer?.observe(container);
@@ -2133,11 +2151,11 @@
           observer?.disconnect();
           window.removeEventListener('resize', resize);
           video.removeEventListener('resize', resize);
-          if (callbacks) video.cancelVideoFrameCallback?.(id);
-          else cancelAnimationFrame(id);
+          clearTimeout(resizeTimer);
+          cancelAnimationFrame(id);
           cameraCanvas.classList.remove('visible');
         };
-        resize();
+        resizeNow();
         last = performance.now();
         draw(last);
       }
@@ -2227,15 +2245,21 @@
         track.addEventListener('ended', () => {
           if (track !== currentTrack()) return;
           if (isCountingDown) handleShutterClick();
-          if (isRecording) stopRecording();
+          if (recordingSession) {
+            recordingSession.interrupted = true;
+            stopRecording();
+          }
           cameraFailure();
         });
         function syncLiveStatus() {
-          if (next !== cameraVideo || !stream || cameraBusy || isRecording) return;
+          if (next !== cameraVideo || !stream || cameraBusy || isRecording || finishing) return;
           const ready = cameraReady();
           statusDot.className = ready ? 'status-dot ready' : 'status-dot';
           statusText.textContent = ready ? 'Sedia' : 'Terhenti';
-          if (!ready) cameraCanvas.classList.remove('visible');
+          if (!ready) {
+            cameraCanvas.classList.remove('visible');
+            scheduleCameraRecovery();
+          } else refreshPreview?.();
         }
         track.addEventListener('mute', syncLiveStatus);
         track.addEventListener('unmute', syncLiveStatus);
@@ -2416,13 +2440,67 @@
         }
         recordedBlob = null;
         recordedFile = null;
-        recordedChunks = [];
+        previewVideo.pause();
         previewVideo.removeAttribute('src');
         previewVideo.load();
       }
 
+      function showLastRecording() {
+        if (!recordedBlob) return;
+        stopScroll();
+        cameraCanvas.classList.remove('visible');
+        previewBackdrop.classList.add('open');
+      }
+
+      function finishSession(session, interrupted = false) {
+        if (recordingSession !== session) return;
+        clearTimeout(session.watchdog);
+        recordingSession = null;
+        mediaRecorder = null;
+        session.recorder.ondataavailable = session.recorder.onstop = session.recorder.onerror = null;
+        finishing = false;
+        resetRecordingUI();
+        if (interrupted) recoveryNeeded = true;
+        if (!session.chunks.length) {
+          showToast('Tiada data video diterima. Cuba rakam semula.');
+          scheduleCameraRecovery();
+          return;
+        }
+        try {
+          const finalType = (session.chunks.find(chunk => chunk.type)?.type ||
+            session.recorder.mimeType || session.mimeType || 'video/mp4').split(';')[0].trim();
+          const ext = finalType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+          const filename = 'promptercam-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.' + ext;
+          const blob = new Blob(session.chunks, { type: finalType });
+          const url = URL.createObjectURL(blob);
+          clearPreviousRecording();
+          recordedBlob = blob;
+          recordedUrl = url;
+          try { recordedFile = new File([blob], filename, { type: finalType }); } catch { recordedFile = null; }
+          downloadLink.href = url;
+          downloadLink.download = filename;
+          previewMeta.textContent = formatTime((session.endedAt - session.startedAt) / 1000) +
+            ' · ' + ext.toUpperCase() + ' · ' + formatBytes(blob.size) +
+            (interrupted ? ' · Rakaman terganggu — semak video' : '');
+          // canShare may throw on WebKit; the download path must always remain available.
+          let canShare = false;
+          try {
+            canShare = !!recordedFile && typeof navigator.share === 'function' &&
+              (!navigator.canShare || navigator.canShare({ files: [recordedFile] }));
+          } catch { canShare = !!recordedFile && typeof navigator.share === 'function'; }
+          shareSaveBtn.hidden = !canShare;
+          downloadLink.classList.toggle('btn-primary', !canShare);
+          lastRecordingBtn.hidden = false;
+          showLastRecording();
+          previewVideo.src = url;
+        } catch (error) {
+          showToast('Gagal menyediakan video. Cuba rakam semula.');
+          scheduleCameraRecovery();
+        }
+      }
+
       function beginRecording() {
-        if (finishing || cameraBusy || !cameraReady()) {
+        if (recordingSession || finishing || cameraBusy || !cameraReady()) {
           showToast('Aktifkan kamera dahulu untuk merakam');
           return;
         }
@@ -2431,133 +2509,92 @@
           return;
         }
 
-        clearPreviousRecording();
         const mimeType = pickSupportedMimeType();
+        let recorder;
         try {
           const recOpts = { videoBitsPerSecond: recorderBitrate() };
           if (mimeType) recOpts.mimeType = mimeType;
-          mediaRecorder = new MediaRecorder(stream, recOpts);
+          recorder = new MediaRecorder(stream, recOpts);
         } catch (e) {
-          try {
-            mediaRecorder = new MediaRecorder(stream);
-          } catch (err) {
-            showToast('Gagal memulakan perakam video');
-            return;
-          }
+          try { recorder = new MediaRecorder(stream); }
+          catch { showToast('Gagal memulakan perakam video'); return; }
         }
-
-        const recorder = mediaRecorder;
-        recorder.ondataavailable = (ev) => {
-          if (mediaRecorder === recorder && ev.data && ev.data.size > 0) {
-            recordedChunks.push(ev.data);
-          }
+        const session = { recorder, mimeType, chunks: [], startedAt: Date.now(), endedAt: 0, watchdog: null, interrupted: false };
+        mediaRecorder = recorder;
+        recordingSession = session;
+        recorder.ondataavailable = ev => {
+          if (recordingSession === session && ev.data && ev.data.size > 0) session.chunks.push(ev.data);
         };
-
         recorder.onstop = () => {
-          if (mediaRecorder !== recorder) return;
-          finishing = false;
-          resetRecordingUI();
-          if (!recordedChunks.length) {
-            showToast('Tiada data video diterima');
-            return;
-          }
-          const finalType = recorder.mimeType || mimeType || 'video/mp4';
-          const isMp4 = finalType.toLowerCase().includes('mp4');
-          const ext = isMp4 ? 'mp4' : 'webm';
-          const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-          const filename = 'promptercam-' + stamp + '.' + ext;
-
-          recordedBlob = new Blob(recordedChunks, { type: finalType });
-          try {
-            recordedFile = new File([recordedBlob], filename, { type: finalType });
-          } catch (e) {
-            recordedFile = null;
-          }
-          recordedUrl = URL.createObjectURL(recordedBlob);
-
-          const durationSec = Math.max(1, (Date.now() - recStartTime) / 1000);
-          previewVideo.src = recordedUrl;
-          downloadLink.href = recordedUrl;
-          downloadLink.download = filename;
-          previewMeta.textContent = formatTime(durationSec) + '  ' + ext.toUpperCase() + '  ' + formatBytes(recordedBlob.size);
-
-          // Show Web Share button only when file sharing is supported
-          const canShareFile = Boolean(
-            recordedFile &&
-            navigator.canShare &&
-            navigator.canShare({ files: [recordedFile] })
-          );
-          shareSaveBtn.style.display = canShareFile ? 'inline-flex' : 'none';
-          if (!canShareFile) {
-            downloadLink.classList.add('btn-primary');
-          } else {
-            downloadLink.classList.remove('btn-primary');
-          }
-
-          previewBackdrop.classList.add('open');
+          session.endedAt ||= Date.now();
+          finishSession(session, session.interrupted);
         };
-
         recorder.onerror = () => {
-          if (mediaRecorder !== recorder) return;
-          finishing = true;
-          resetRecordingUI();
-          showToast('Rakaman terhenti kerana ralat kamera');
+          if (recordingSession !== session) return;
+          session.interrupted = true;
+          stopRecording();
         };
-
         try {
-          recorder.start(250);
-        } catch (e) {
+          // Fewer chunks reduce memory and encoder overhead during rotation.
+          recorder.start(1000);
+        } catch {
+          recordingSession = null;
+          mediaRecorder = null;
+          recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
           showToast('Gagal memulakan rakaman');
           return;
         }
         isRecording = true;
-        recStartTime = Date.now();
+        recStartTime = session.startedAt;
         shutterBtn.classList.add('recording');
         recordingFrame.classList.add('visible');
         statusDot.className = 'status-dot rec';
         statusText.textContent = '00:00';
+        refreshPreview?.();
         requestWakeLock();
-
         if (recTimerInterval) clearInterval(recTimerInterval);
         recTimerInterval = setInterval(() => {
           statusText.textContent = formatTime((Date.now() - recStartTime) / 1000);
         }, 500);
-
-        if (state.autoScrollOnRecord) {
-          startScroll();
-        }
+        if (state.autoScrollOnRecord) startScroll();
       }
 
       function resetRecordingUI() {
-        if (!isRecording) return;
         isRecording = false;
         stopScroll();
-        if (recTimerInterval) {
-          clearInterval(recTimerInterval);
-          recTimerInterval = null;
-        }
+        clearInterval(recTimerInterval);
+        recTimerInterval = null;
         shutterBtn.classList.remove('recording');
         recordingFrame.classList.remove('visible');
+        shutterBtn.disabled = false;
         statusDot.className = cameraReady() ? 'status-dot ready' : 'status-dot';
         statusText.textContent = cameraReady() ? 'Sedia' : (stream ? 'Terhenti' : 'Mod skrip');
       }
 
       function stopRecording() {
-        if (!isRecording) return;
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-          finishing = true;
-          try {
-            mediaRecorder.stop();
-          } catch (e) {
-            finishing = false;
-            showToast('Gagal menghentikan rakaman');
-            return;
-          }
-        }
+        const session = recordingSession;
+        if (!session || finishing) return;
+        finishing = true;
+        session.endedAt = Date.now();
         resetRecordingUI();
+        shutterBtn.disabled = true;
+        statusText.textContent = 'Memproses…';
+        cameraCanvas.classList.remove('visible');
+        // Safari can fail to emit stop after an orientation or camera interruption.
+        // Release the UI even then, preserving any chunks that actually arrived.
+        session.watchdog = setTimeout(() => {
+          if (recordingSession !== session) return;
+          try { stopCameraStream(); } finally { finishSession(session, true); }
+        }, 10000);
+        try {
+          if (session.recorder.state !== 'inactive') session.recorder.stop();
+        } catch {
+          session.interrupted = true;
+          try { stopCameraStream(); } catch {}
+        }
       }
 
-// Countdown alert sounds (generated with Web Audio, no audio files needed)
+      // Countdown alert sounds (generated with Web Audio, no audio files needed)
       let sfxCtx = null;
 
       function ensureSfx() {
@@ -2597,7 +2634,8 @@
       }
 
       function handleShutterClick() {
-        if (finishing) return;
+        if (previewBackdrop.classList.contains('open')) return;
+        if (finishing) { showToast('Video sedang diproses…'); return; }
         if (isCountingDown) {
           clearInterval(countdownTimer);
           countdownTimer = null;
@@ -2829,20 +2867,26 @@
             title: recordedFile.name
           });
         } catch (e) {
-          // User cancelled share sheet; ignore silently
+          if (e?.name !== 'AbortError') showToast('Perkongsian gagal. Cuba Muat Turun atau Simpan ke Files.');
         }
       });
 
-      downloadLink.addEventListener('click', () => {
-        if (recordedBlob) {
-          showToast('Menyimpan video ke telefon...');
-        }
+      downloadLink.addEventListener('click', e => {
+        if (!recordedBlob) e.preventDefault();
+        else showToast('Semak Downloads atau aplikasi Files.');
       });
 
       function closePreview() {
         previewBackdrop.classList.remove('open');
         previewVideo.pause();
+        refreshPreview?.();
+        scheduleCameraRecovery();
       }
+      lastRecordingBtn.addEventListener('click', () => {
+        if (finishing || isRecording || isCountingDown) return;
+        closeDrawer();
+        showLastRecording();
+      });
 
       closePreviewBtn.addEventListener('click', closePreview);
       retakeBtn.addEventListener('click', () => {
@@ -2882,18 +2926,30 @@
         }
       });
 
+      function scheduleCameraRecovery() {
+        clearTimeout(recoveryTimer);
+        recoveryTimer = setTimeout(async () => {
+          if (document.hidden || cameraBusy || isRecording || finishing || isCountingDown || previewBackdrop.classList.contains('open')) return;
+          if (recoveryNeeded) { recoveryNeeded = false; await startCamera(); return; }
+          if (!stream || cameraReady()) return;
+          const video = cameraVideo;
+          if (video.paused) video.play().catch(() => {});
+          setTimeout(() => {
+            if (video === cameraVideo && stream && !cameraReady() && !cameraBusy && !isRecording && !isCountingDown && !finishing && !document.hidden && !previewBackdrop.classList.contains('open')) startCamera();
+          }, 1400);
+        }, 450);
+      }
+
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && stream) {
           requestWakeLock();
           if (cameraVideo.paused && !cameraBusy) {
-            const video = cameraVideo;
-            video.play().catch(() => {
-              if (video === cameraVideo && stream && !isRecording && !cameraBusy) cameraFailure();
-            });
+            cameraVideo.play().catch(() => {});
           }
         } else if (document.visibilityState === 'hidden') {
           releaseWakeLock();
         }
+        if (!document.hidden) { refreshPreview?.(); scheduleCameraRecovery(); }
       });
 
       // Drag teleprompter freely via top drag handle
@@ -3023,13 +3079,20 @@
       resizeHandle.addEventListener('pointerup', endResize);
       resizeHandle.addEventListener('pointercancel', endResize);
 
+      let layoutTimer;
       function onLayoutChange() {
-        applyPrompterSize();
-        applyPrompterPosition();
-        syncSizeUI();
+        clearTimeout(layoutTimer);
+        layoutTimer = setTimeout(() => {
+          applyPrompterSize();
+          applyPrompterPosition();
+          syncSizeUI();
+          scheduleCameraRecovery();
+        }, 160);
       }
 
       window.addEventListener('resize', onLayoutChange);
+      window.addEventListener('orientationchange', onLayoutChange);
+      window.visualViewport?.addEventListener('resize', onLayoutChange);
       if (landscapeMQ.addEventListener) landscapeMQ.addEventListener('change', onLayoutChange);
       else if (landscapeMQ.addListener) landscapeMQ.addListener(onLayoutChange);
 
