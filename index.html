@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PrompterCam" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>PrompterCam — Teleprompter & Rakam Video Web</title>
   <style>
     :root {
@@ -1222,6 +1230,10 @@
         min-height: 140px;
       }
     }
+    #installApp[hidden] { display: none; }
+    #installPanel { border-top: 1px solid var(--border); padding-top: 14px; }
+    #installPanel summary { cursor: pointer; font-size: 14px; }
+    #installPanel p { margin: 8px 0 0; }
   </style>
 </head>
 <body>
@@ -1492,6 +1504,15 @@
               <span class="slider-switch"></span>
             </label>
           </div>
+          <div id="installPanel">
+            <button class="btn" id="installApp" type="button" hidden>Pasang PrompterCam</button>
+            <details id="installNote">
+              <summary>Pasang PrompterCam</summary>
+              <p class="res-info">iPhone atau iPad — Buka dalam Safari, tekan Kongsi → Tambah ke Skrin Utama. Aktifkan Buka sebagai App Web dan tekan Tambah.</p>
+              <p class="res-info">Android — Buka menu Chrome dan pilih Pasang apl atau Tambah pada skrin utama.</p>
+            </details>
+          </div>
+          <div id="offlineStatus" class="res-info" role="status">Menyediakan mod luar talian…</div>
         </div>
       </div>
     </div>
@@ -3016,6 +3037,45 @@
       applyUIState();
       updateScrollBtnUI();
       startCamera();
+    })();
+  </script>
+  <script>
+    (() => {
+      const panel = document.getElementById('installPanel');
+      const button = document.getElementById('installApp');
+      const note = document.getElementById('installNote');
+      const offline = document.getElementById('offlineStatus');
+      const standalone = window.matchMedia('(display-mode: standalone)');
+      let promptEvent;
+      function updateInstallUI() {
+        panel.hidden = standalone.matches || navigator.standalone === true;
+      }
+      updateInstallUI();
+      standalone.addEventListener?.('change', updateInstallUI);
+      window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        promptEvent = event;
+        button.hidden = false;
+        note.hidden = true;
+      });
+      button.addEventListener('click', async () => {
+        if (!promptEvent) return;
+        const pending = promptEvent;
+        promptEvent = null;
+        button.hidden = true;
+        note.hidden = false;
+        try { await pending.prompt(); } catch {}
+      });
+      window.addEventListener('appinstalled', () => { panel.hidden = true; });
+
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+          .then(() => navigator.serviceWorker.ready)
+          .then(() => { offline.textContent = 'PrompterCam sedia digunakan di luar talian.'; })
+          .catch(() => { offline.textContent = 'Mod luar talian belum tersedia.'; });
+      } else {
+        offline.textContent = 'Pelayar ini tidak menyokong mod luar talian.';
+      }
     })();
   </script>
 </body>
