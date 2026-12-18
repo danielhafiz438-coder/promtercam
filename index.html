@@ -1510,6 +1510,8 @@
               <span class="slider-switch"></span>
             </label>
           </div>
+          <div class="res-info" id="micStatus" role="status">Mikrofon belum tersedia.</div>
+          <button id="retryMicBtn" class="btn" type="button">Aktifkan semula mikrofon</button>
           <button id="lastRecordingBtn" class="btn" type="button" hidden>Rakaman terakhir — simpan atau kongsi</button>
           <div id="installPanel">
             <button class="btn" id="installApp" type="button" hidden>Pasang PrompterCam</button>
@@ -1913,6 +1915,13 @@
       }
 
       // Mic level meter (animated bars driven by live microphone input)
+      const micStatus = document.getElementById('micStatus');
+      const retryMicBtn = document.getElementById('retryMicBtn');
+      let micError = null;
+      let micTrack = null;
+      let micSilentGain = null;
+      let meterLast = 0;
+      let sfxCtx = null;
       let audioCtx = null;
       let micSource = null;
       let micAnalyser = null;
@@ -1927,7 +1936,12 @@
           meterRaf = null;
         }
         try { if (micSource) micSource.disconnect(); } catch (e) {}
-        try { if (audioCtx) audioCtx.close(); } catch (e) {}
+        try { if (micAnalyser) micAnalyser.disconnect(); } catch (e) {}
+        try { if (micSilentGain) micSilentGain.disconnect(); } catch (e) {}
+        try { if (audioCtx) audioCtx.close().catch(() => {}); } catch (e) {}
+        micSilentGain = null;
+        micTrack = null;
+        meterLast = 0;
         micSource = null;
         micAnalyser = null;
         audioCtx = null;
@@ -1937,10 +1951,12 @@
         });
       }
 
-      function drawMicMeter() {
+      function drawMicMeter(now) {
         meterRaf = requestAnimationFrame(drawMicMeter);
-        const live = state.micEnabled && micAnalyser;
-        micMeter.classList.toggle('off', !state.micEnabled);
+        if (document.hidden || now - meterLast < 48) return;
+        meterLast = now;
+        const live = micReady() && micAnalyser && audioCtx?.state === 'running';
+        micMeter.classList.toggle('off', !micReady());
         if (live) micAnalyser.getByteFrequencyData(micData);
         for (let i = 0; i < micBars.length; i++) {
           let target = 0.12;
@@ -1960,20 +1976,55 @@
         }
       }
 
+      function micReady() {
+        const track = stream?.getAudioTracks().find(t => t.readyState === 'live');
+        return !!(state.micEnabled && track && track.enabled && !track.muted);
+      }
+
+      function configureAudioSession(capturing = true) {
+        try {
+          if (navigator.audioSession) navigator.audioSession.type = capturing ? 'play-and-record' : 'auto';
+        } catch {}
+      }
+
+      function updateMicStatus() {
+        const track = stream?.getAudioTracks().find(t => t.readyState === 'live');
+        let message = !state.micEnabled ? 'Mikrofon disenyapkan.' : micReady()
+          ? 'Trek mikrofon aktif — uji dengan bercakap dan semak meter.'
+          : track?.muted ? 'Mikrofon terganggu oleh sistem. Aktifkan semula jika perlu.'
+          : micError?.name === 'NotAllowedError' ? 'Akses mikrofon ditolak. Benarkan mikrofon dalam tetapan iPhone atau pelayar.'
+          : 'Mikrofon belum tersedia. Tekan Aktifkan semula mikrofon.';
+        micStatus.textContent = message;
+        micMeter.title = message;
+        micMeter.classList.toggle('off', !micReady());
+        toggleMicBtn.title = message;
+        toggleMicBtn.setAttribute('aria-pressed', String(state.micEnabled));
+        toggleMicBtn.setAttribute('aria-label', state.micEnabled ? (micReady() ? 'Senyapkan mikrofon' : 'Mikrofon tidak tersedia') : 'Aktifkan mikrofon');
+      }
+
       function setupMicMeter() {
         teardownMicMeter();
-        if (!stream || stream.getAudioTracks().length === 0) return;
+        updateMicStatus();
+        const track = stream?.getAudioTracks().find(t => t.readyState === 'live');
+        if (!track) return;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         try {
+          micTrack = track;
+          if (sfxCtx && sfxCtx.state !== 'closed') { sfxCtx.close().catch(() => {}); sfxCtx = null; }
           audioCtx = new AC();
-          micSource = audioCtx.createMediaStreamSource(new MediaStream([stream.getAudioTracks()[0]]));
+          micSource = audioCtx.createMediaStreamSource(new MediaStream([track]));
           micAnalyser = audioCtx.createAnalyser();
           micAnalyser.fftSize = 256;
           micAnalyser.smoothingTimeConstant = 0.55;
-          micSource.connect(micAnalyser); // not connected to speakers, so no echo
+          // Keep the analyser graph active on WebKit without playing microphone audio.
+          micSilentGain = audioCtx.createGain();
+          micSilentGain.gain.value = 0;
+          micSource.connect(micAnalyser);
+          micAnalyser.connect(micSilentGain);
+          micSilentGain.connect(audioCtx.destination);
           micData = new Uint8Array(micAnalyser.frequencyBinCount);
-          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          resumeAudio();
           meterRaf = requestAnimationFrame(drawMicMeter);
         } catch (e) {
           teardownMicMeter();
@@ -1981,9 +2032,11 @@
       }
 
       function resumeAudio() {
-        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        if (document.hidden) return;
+        if (audioCtx && ['suspended', 'interrupted'].includes(audioCtx.state)) audioCtx.resume().catch(() => {});
       }
-      document.addEventListener('pointerdown', resumeAudio, { passive: true });
+      document.addEventListener('pointerup', resumeAudio, { passive: true });
+      document.addEventListener('click', resumeAudio, { capture: true, passive: true });
       document.addEventListener('keydown', resumeAudio);
 
       // Script font size, keeping the reading position in place
@@ -2176,6 +2229,8 @@
 
       function cameraFailure(err) {
         stopCameraStream();
+        configureAudioSession(false);
+        updateMicStatus();
         statusDot.className = 'status-dot';
         statusText.textContent = 'Mod skrip';
         resInfo.textContent = 'Kamera belum aktif.';
@@ -2218,9 +2273,17 @@
         if (navigator.mediaDevices.getSupportedConstraints?.().resizeMode) {
           video.resizeMode = { ideal: 'none' };
         }
-        stream = await navigator.mediaDevices.getUserMedia({
-          video, audio: { echoCancellation: true, noiseSuppression: true }
-        });
+        micError = null;
+        configureAudioSession(state.micEnabled);
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+        } catch (err) {
+          // A denied/unavailable mic must not prevent video-only preview.
+          if (!['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'AbortError'].includes(err?.name)) throw err;
+          micError = err;
+          stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+        }
+        if (!stream.getAudioTracks().length) configureAudioSession(false);
         const track = currentTrack();
         if (!track || track.readyState !== 'live') throw new Error('Missing live camera');
         const info = trackInfo(track);
@@ -2230,6 +2293,15 @@
         }
         activeMode = ['user','environment'].includes(info.facingMode) ? info.facingMode : mode;
         applyMicState();
+        for (const audio of stream.getAudioTracks()) {
+          const changed = () => {
+            if (!stream?.getAudioTracks().includes(audio)) return;
+            updateMicStatus();
+            if (isRecording && state.micEnabled && !micReady()) showToast('Mikrofon terganggu — semak audio rakaman.');
+            if (micReady()) { if (micTrack !== audio || !audioCtx) setupMicMeter(); else resumeAudio(); }
+          };
+          for (const event of ['mute', 'unmute', 'ended']) audio.addEventListener(event, changed);
+        }
         const next = document.createElement('video');
         next.id = 'cameraVideo';
         next.muted = next.playsInline = next.autoplay = true;
@@ -2325,6 +2397,7 @@
           });
         }
         toggleMicBtn.classList.toggle('active', state.micEnabled);
+        updateMicStatus();
         micIcon.innerHTML = state.micEnabled
           ? '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/>'
           : '<line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/>';
@@ -2500,6 +2573,10 @@
       }
 
       function beginRecording() {
+        if (state.micEnabled && !micReady()) {
+          showToast('Mikrofon belum sedia. Aktifkan semula dalam Tetapan atau senyapkan untuk video tanpa suara.');
+          return;
+        }
         if (recordingSession || finishing || cameraBusy || !cameraReady()) {
           showToast('Aktifkan kamera dahulu untuk merakam');
           return;
@@ -2509,10 +2586,12 @@
           return;
         }
 
+        if (micReady()) { configureAudioSession(); resumeAudio(); }
         const mimeType = pickSupportedMimeType();
         let recorder;
         try {
           const recOpts = { videoBitsPerSecond: recorderBitrate() };
+          if (micReady()) recOpts.audioBitsPerSecond = 128000;
           if (mimeType) recOpts.mimeType = mimeType;
           recorder = new MediaRecorder(stream, recOpts);
         } catch (e) {
@@ -2595,12 +2674,12 @@
       }
 
       // Countdown alert sounds (generated with Web Audio, no audio files needed)
-      let sfxCtx = null;
-
       function ensureSfx() {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
-        if (!sfxCtx) {
+        // Reuse the capture context; an additional playback context can reroute iOS audio.
+        if (audioCtx && audioCtx.state !== 'closed') { resumeAudio(); return audioCtx; }
+        if (!sfxCtx || sfxCtx.state === 'closed') {
           try { sfxCtx = new AC(); } catch (e) { return null; }
         }
         if (sfxCtx.state === 'suspended') sfxCtx.resume().catch(() => {});
@@ -2659,6 +2738,10 @@
         if (!cameraReady()) {
           showToast('Memulihkan pratonton kamera…');
           startCamera();
+          return;
+        }
+        if (state.micEnabled && !micReady()) {
+          showToast('Mikrofon belum sedia — semak Tetapan.');
           return;
         }
         if (state.countdown === 0) {
@@ -2724,10 +2807,28 @@
         persistState();
       });
 
+      async function retryMicrophone() {
+        if (cameraBusy || isRecording || isCountingDown || finishing) {
+          showToast('Tunggu rakaman selesai dahulu'); return;
+        }
+        state.micEnabled = true;
+        configureAudioSession();
+        applyMicState();
+        persistState();
+        retryMicBtn.disabled = true;
+        try {
+          await startCamera();
+          showToast(micReady() ? 'Mikrofon sedia' : 'Mikrofon belum tersedia. Semak kebenaran iPhone.');
+        } finally { retryMicBtn.disabled = false; }
+      }
+      retryMicBtn.addEventListener('click', retryMicrophone);
       toggleMicBtn.addEventListener('click', () => {
         state.micEnabled = !state.micEnabled;
         applyMicState();
-        showToast(state.micEnabled ? 'Mikrofon diaktifkan' : 'Mikrofon disenyapkan');
+        persistState();
+        if (state.micEnabled && !micReady() && !isRecording && !finishing && !isCountingDown) { retryMicrophone(); return; }
+        if (state.micEnabled) { configureAudioSession(); resumeAudio(); }
+        showToast(state.micEnabled ? (micReady() ? 'Mikrofon sedia' : 'Mikrofon belum tersedia') : 'Mikrofon disenyapkan');
       });
 
       flipCameraBtn.addEventListener('click', () => {
@@ -2949,7 +3050,12 @@
         } else if (document.visibilityState === 'hidden') {
           releaseWakeLock();
         }
-        if (!document.hidden) { refreshPreview?.(); scheduleCameraRecovery(); }
+        if (!document.hidden) {
+          if (state.micEnabled && stream?.getAudioTracks().length && !previewBackdrop.classList.contains('open')) configureAudioSession();
+          resumeAudio();
+          updateMicStatus();
+          refreshPreview?.(); scheduleCameraRecovery();
+        }
       });
 
       // Drag teleprompter freely via top drag handle

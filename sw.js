@@ -1,7 +1,7 @@
 // Only cache this app's public shell. Never intercept recordings or other Pages projects.
 const ROOT = self.registration.scope;
 const PREFIX = 'promtercam-shell-';
-const CACHE = PREFIX + 'v2';
+const CACHE = PREFIX + 'v3';
 const HOME = new URL('./index.html', ROOT).href;
 const ASSETS = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
   .map(file => new URL(file, ROOT).href);
