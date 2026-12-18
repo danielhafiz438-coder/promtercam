@@ -124,7 +124,7 @@
       justify-content: space-between;
       gap: 8px;
       padding: calc(10px + var(--safe-top)) 14px 10px;
-      background: linear-gradient(to bottom, rgba(10, 11, 13, 0.78), rgba(10, 11, 13, 0));
+      background: transparent;
       pointer-events: none;
     }
 
@@ -138,10 +138,8 @@
       gap: 8px;
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(18, 20, 24, 0.72);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(10, 11, 13, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.36);
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.01em;
@@ -179,10 +177,8 @@
       width: 40px;
       height: 40px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(18, 20, 24, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(10, 11, 13, 0.32);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -191,7 +187,7 @@
     }
 
     .icon-btn:hover {
-      background: rgba(38, 42, 50, 0.88);
+      background: rgba(10, 11, 13, 0.48);
     }
 
     .icon-btn:active {
@@ -442,10 +438,8 @@
       height: 32px;
       padding: 0 12px;
       border-radius: 999px;
-      background: rgba(18, 20, 24, 0.72);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(10, 11, 13, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.36);
       transition: opacity 0.2s ease;
     }
 
@@ -631,7 +625,7 @@
       bottom: 0;
       z-index: 30;
       padding: 12px 16px calc(18px + var(--safe-bottom));
-      background: linear-gradient(to top, rgba(10, 11, 13, 0.92), rgba(10, 11, 13, 0.45) 70%, rgba(10, 11, 13, 0));
+      background: transparent;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -644,16 +638,15 @@
       gap: 10px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(18, 20, 24, 0.78);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(10, 11, 13, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.36);
       width: min(92%, 340px);
     }
 
     .quick-speed span {
       font-size: 12px;
-      color: var(--text-muted);
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
       font-weight: 600;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
@@ -687,10 +680,8 @@
       width: 48px;
       height: 48px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(24, 27, 32, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      background: rgba(10, 11, 13, 0.32);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -699,7 +690,7 @@
     }
 
     .ctrl-btn:hover {
-      background: rgba(40, 44, 52, 0.92);
+      background: rgba(10, 11, 13, 0.48);
     }
 
     .ctrl-btn:active {
@@ -707,8 +698,8 @@
     }
 
     .ctrl-btn.active {
-      background: #ffffff;
-      color: #0a0b0d;
+      background: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
       border-color: #ffffff;
     }
 
@@ -724,8 +715,9 @@
 
     .ctrl-label {
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.78);
-      font-weight: 500;
+      color: #ffffff;
+      font-weight: 600;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
     }
 
     .shutter-btn {
@@ -758,6 +750,20 @@
     .shutter-btn.recording .shutter-inner {
       border-radius: 10px;
       transform: scale(0.48);
+    }
+
+    /* Full-view recording indicator (UI only; never part of the recorded stream). */
+    .recording-frame {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      border: 4px solid #ef4444;
+      pointer-events: none;
+      display: none;
+    }
+
+    .recording-frame.visible {
+      display: block;
     }
 
     /* Drawer panel (Script & Settings) */
@@ -1139,7 +1145,7 @@
         bottom: 0;
         width: var(--dock-w);
         padding: calc(8px + var(--safe-top)) calc(10px + env(safe-area-inset-right, 0px)) calc(8px + var(--safe-bottom)) 10px;
-        background: linear-gradient(to left, rgba(10, 11, 13, 0.92), rgba(10, 11, 13, 0.5) 72%, rgba(10, 11, 13, 0));
+        background: transparent;
         justify-content: center;
         gap: 10px;
       }
@@ -1227,6 +1233,7 @@
     <div class="frame-guide">
       <div id="frameBox" class="frame-box"></div>
     </div>
+    <div id="recordingFrame" class="recording-frame" aria-hidden="true"></div>
 
     <div id="cameraFallback" class="camera-fallback">
       <p id="fallbackMsg">Kamera belum diaktifkan atau akses ditolak. Teleprompter tetap boleh diuji di sini.</p>
@@ -1571,6 +1578,7 @@
       const fallbackMsg = document.getElementById('fallbackMsg');
       const retryCameraBtn = document.getElementById('retryCameraBtn');
       const frameBox = document.getElementById('frameBox');
+      const recordingFrame = document.getElementById('recordingFrame');
 
       const statusDot = document.getElementById('statusDot');
       const statusText = document.getElementById('statusText');
@@ -2353,14 +2361,17 @@
           }
         }
 
-        mediaRecorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) {
+        const recorder = mediaRecorder;
+        recorder.ondataavailable = (ev) => {
+          if (mediaRecorder === recorder && ev.data && ev.data.size > 0) {
             recordedChunks.push(ev.data);
           }
         };
 
-        mediaRecorder.onstop = () => {
-          const finalType = (mediaRecorder && mediaRecorder.mimeType) || mimeType || 'video/mp4';
+        recorder.onstop = () => {
+          if (mediaRecorder !== recorder) return;
+          resetRecordingUI(); // Also clear the indicator if the stream stops unexpectedly.
+          const finalType = recorder.mimeType || mimeType || 'video/mp4';
           const isMp4 = finalType.toLowerCase().includes('mp4');
           const ext = isMp4 ? 'mp4' : 'webm';
           const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -2396,10 +2407,22 @@
           previewBackdrop.classList.add('open');
         };
 
-        mediaRecorder.start(250);
+        recorder.onerror = () => {
+          if (mediaRecorder !== recorder) return;
+          resetRecordingUI();
+          showToast('Rakaman terhenti kerana ralat kamera');
+        };
+
+        try {
+          recorder.start(250);
+        } catch (e) {
+          showToast('Gagal memulakan rakaman');
+          return;
+        }
         isRecording = true;
         recStartTime = Date.now();
         shutterBtn.classList.add('recording');
+        recordingFrame.classList.add('visible');
         statusDot.className = 'status-dot rec';
         statusText.textContent = '00:00';
         requestWakeLock();
@@ -2414,7 +2437,7 @@
         }
       }
 
-      function stopRecording() {
+      function resetRecordingUI() {
         if (!isRecording) return;
         isRecording = false;
         stopScroll();
@@ -2423,9 +2446,14 @@
           recTimerInterval = null;
         }
         shutterBtn.classList.remove('recording');
+        recordingFrame.classList.remove('visible');
         statusDot.className = stream ? 'status-dot ready' : 'status-dot';
         statusText.textContent = stream ? 'Sedia' : 'Mod skrip';
+      }
 
+      function stopRecording() {
+        if (!isRecording) return;
+        resetRecordingUI();
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
           try {
             mediaRecorder.stop();
