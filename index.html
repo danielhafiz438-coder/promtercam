@@ -1058,9 +1058,130 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    .res-info {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
     @media (min-width: 768px) {
       .prompter-shell {
         height: 40%;
+      }
+    }
+
+    /* Landscape phones: controls move to a column on the right */
+    @media (orientation: landscape) and (max-height: 600px) {
+      :root {
+        --dock-w: 116px;
+      }
+
+      .top-bar {
+        right: var(--dock-w);
+        padding-top: calc(6px + var(--safe-top));
+      }
+
+      .prompter-shell {
+        top: calc(50px + var(--safe-top));
+      }
+
+      .camera-fallback {
+        right: var(--dock-w);
+        padding-top: 60px;
+      }
+
+      .countdown-overlay {
+        right: var(--dock-w);
+      }
+
+      .countdown-num {
+        font-size: 84px;
+      }
+
+      .bottom-dock {
+        left: auto;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: var(--dock-w);
+        padding: calc(8px + var(--safe-top)) calc(10px + env(safe-area-inset-right, 0px)) calc(8px + var(--safe-bottom)) 10px;
+        background: linear-gradient(to left, rgba(10, 11, 13, 0.92), rgba(10, 11, 13, 0.5) 72%, rgba(10, 11, 13, 0));
+        justify-content: center;
+        gap: 10px;
+      }
+
+      .quick-speed {
+        width: 100%;
+        padding: 5px 9px;
+        gap: 6px;
+      }
+
+      .quick-speed span:first-child {
+        display: none;
+      }
+
+      .quick-speed input[type="range"] {
+        min-width: 0;
+      }
+
+      .controls-row {
+        max-width: none;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        row-gap: 10px;
+        column-gap: 8px;
+        justify-items: center;
+      }
+
+      .controls-row .shutter-btn {
+        grid-column: 1 / -1;
+        order: -1;
+        width: 68px;
+        height: 68px;
+      }
+
+      .ctrl-col {
+        min-width: 0;
+      }
+
+      .ctrl-btn {
+        width: 42px;
+        height: 42px;
+      }
+
+      .ctrl-label {
+        display: none;
+      }
+
+      .drawer {
+        top: 0;
+        left: auto;
+        right: 0;
+        bottom: 0;
+        margin: 0;
+        width: min(62vw, 440px);
+        max-height: none;
+        border-radius: 22px 0 0 22px;
+        border: 1px solid var(--border);
+        border-right: none;
+        transform: translateX(104%);
+        padding-bottom: calc(10px + var(--safe-bottom));
+      }
+
+      .drawer.open {
+        transform: translateX(0);
+      }
+
+      .drawer-handle {
+        display: none;
+      }
+
+      .drawer-header {
+        padding-top: 12px;
+      }
+
+      #scriptInput {
+        min-height: 140px;
       }
     }
   </style>
@@ -1232,6 +1353,15 @@
 
           <div class="setting-item">
             <div class="setting-top">
+              <span>Resolusi Video</span>
+              <span id="resVal">-</span>
+            </div>
+            <div class="chip-row" id="resChips"></div>
+            <div class="res-info" id="resInfo">Mengesan resolusi yang disokong telefon...</div>
+          </div>
+
+          <div class="setting-item">
+            <div class="setting-top">
               <span>Kiraan Detik Sebelum Rakam</span>
               <span id="countdownVal">3s</span>
             </div>
@@ -1350,6 +1480,9 @@
         fontSize: 28,
         boxHeight: 36,
         boxWidth: 92,
+        lBoxHeight: 70,
+        lBoxWidth: 62,
+        resolution: 1080,
         opacity: 58,
         countdown: 3,
         frame: 'off',
@@ -1435,6 +1568,9 @@
       const boxHeightVal = document.getElementById('boxHeightVal');
       const boxWidthSlider = document.getElementById('boxWidthSlider');
       const boxWidthVal = document.getElementById('boxWidthVal');
+      const resChips = document.getElementById('resChips');
+      const resInfo = document.getElementById('resInfo');
+      const resVal = document.getElementById('resVal');
       const micMeter = document.getElementById('micMeter');
       const micBars = Array.from(document.querySelectorAll('.mic-bar'));
       const fontDownBtn = document.getElementById('fontDownBtn');
@@ -1478,6 +1614,30 @@
       let lastFrameTime = 0;
       let toastTimer = null;
 
+// Landscape phones put the control dock on the right-hand side
+      const DOCK_W = 116;
+      const landscapeMQ = window.matchMedia('(orientation: landscape) and (max-height: 600px)');
+      function isLand() { return landscapeMQ.matches; }
+      function areaW() { return window.innerWidth - (isLand() ? DOCK_W : 0); }
+      function bottomReserve() { return isLand() ? 12 : 138; }
+      function getBoxW() { return isLand() ? state.lBoxWidth : state.boxWidth; }
+      function getBoxH() { return isLand() ? state.lBoxHeight : state.boxHeight; }
+      function setBoxW(v) { if (isLand()) state.lBoxWidth = v; else state.boxWidth = v; }
+      function setBoxH(v) { if (isLand()) state.lBoxHeight = v; else state.boxHeight = v; }
+
+      function syncSizeUI() {
+        boxWidthSlider.value = getBoxW();
+        boxWidthVal.textContent = getBoxW() + '%';
+        boxHeightSlider.value = getBoxH();
+        boxHeightVal.textContent = getBoxH() + '%';
+      }
+
+      function applyPrompterSize() {
+        prompterShell.style.width = Math.round(areaW() * getBoxW() / 100) + 'px';
+        prompterShell.style.height = Math.round(window.innerHeight * getBoxH() / 100) + 'px';
+        prompterShell.style.maxWidth = (!isLand() && getBoxW() === 92) ? '680px' : 'none';
+      }
+
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add('show');
@@ -1509,12 +1669,12 @@
 
       function clampPosition(leftPx, topPx) {
         const rect = prompterShell.getBoundingClientRect();
-        const w = rect.width || Math.min(window.innerWidth * 0.92, 680);
-        const h = rect.height || Math.max(156, window.innerHeight * (state.boxHeight / 100));
+        const w = rect.width || Math.min(areaW() * 0.92, 680);
+        const h = rect.height || Math.max(90, window.innerHeight * (getBoxH() / 100));
         const margin = 8;
         const minTop = 52;
-        const maxLeft = Math.max(margin, window.innerWidth - w - margin);
-        const maxTop = Math.max(minTop, window.innerHeight - h - 138);
+        const maxLeft = Math.max(margin, areaW() - w - margin);
+        const maxTop = Math.max(minTop, window.innerHeight - h - bottomReserve());
         return {
           left: Math.min(Math.max(margin, leftPx), maxLeft),
           top: Math.min(Math.max(minTop, topPx), maxTop)
@@ -1531,18 +1691,18 @@
           resetPosBtn.classList.add('visible');
           posVal.textContent = 'Bebas';
         } else {
-          prompterShell.style.left = '50%';
+          prompterShell.style.left = isLand() ? 'calc((100% - ' + DOCK_W + 'px) / 2)' : '50%';
           prompterShell.style.transform = 'translateX(-50%)';
           prompterShell.style.bottom = 'auto';
           if (state.posMode === 'middle') {
-            const h = prompterShell.getBoundingClientRect().height || (window.innerHeight * (state.boxHeight / 100));
+            const h = prompterShell.getBoundingClientRect().height || (window.innerHeight * (getBoxH() / 100));
             const topPx = Math.max(58, (window.innerHeight - h) / 2 - 28);
             prompterShell.style.top = topPx + 'px';
             resetPosBtn.classList.add('visible');
             posVal.textContent = 'Tengah';
           } else if (state.posMode === 'bottom') {
             prompterShell.style.top = 'auto';
-            prompterShell.style.bottom = 'calc(154px + var(--safe-bottom))';
+            prompterShell.style.bottom = isLand() ? 'calc(12px + var(--safe-bottom))' : 'calc(154px + var(--safe-bottom))';
             resetPosBtn.classList.add('visible');
             posVal.textContent = 'Bawah';
           } else {
@@ -1572,14 +1732,9 @@
         fontSizeSlider.value = state.fontSize;
         fontSizeVal.textContent = state.fontSize + ' px';
 
-        prompterShell.style.height = state.boxHeight + '%';
-        prompterShell.style.width = state.boxWidth + '%';
-        prompterShell.style.maxWidth = state.boxWidth === 92 ? '680px' : 'none';
+        applyPrompterSize();
         applyPrompterPosition();
-        boxHeightSlider.value = state.boxHeight;
-        boxHeightVal.textContent = state.boxHeight + '%';
-        boxWidthSlider.value = state.boxWidth;
-        boxWidthVal.textContent = state.boxWidth + '%';
+        syncSizeUI();
 
         const alpha = (state.opacity / 100).toFixed(2);
         prompterShell.style.background = 'rgba(10, 11, 13, ' + alpha + ')';
@@ -1737,6 +1892,140 @@
         if (!silent) showToast('Saiz tulisan ' + next + ' px');
       }
 
+      // Video resolution: detect what this phone's camera supports, then let the user pick
+      const RES_CANDIDATES = [480, 720, 1080, 1440, 2160];
+      const supportedRes = {};
+      let effectiveRes = 0;
+
+      function resLabel(h) {
+        if (h === 2160) return '4K (2160p)';
+        if (h === 1440) return '2K (1440p)';
+        if (h === 1080) return 'Full HD (1080p)';
+        return h + 'p';
+      }
+
+      function resConstraints(h) {
+        return { width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h } };
+      }
+
+      function pickEffectiveRes(list) {
+        if (!list.length) return 0;
+        const heights = list.map((r) => r.h);
+        if (heights.includes(state.resolution)) return state.resolution;
+        const lower = heights.filter((h) => h <= state.resolution);
+        return lower.length ? Math.max.apply(null, lower) : Math.min.apply(null, heights);
+      }
+
+      function renderResChips() {
+        const list = supportedRes[state.facingMode] || [];
+        resChips.innerHTML = '';
+        list.forEach((r) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip' + (r.h === effectiveRes ? ' active' : '');
+          b.dataset.res = String(r.h);
+          b.textContent = resLabel(r.h);
+          b.addEventListener('click', () => chooseResolution(r.h));
+          resChips.appendChild(b);
+        });
+      }
+
+      function updateResInfo() {
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track) {
+          resVal.textContent = '-';
+          resInfo.textContent = 'Kamera belum aktif.';
+          return;
+        }
+        const st = track.getSettings ? track.getSettings() : {};
+        const w = st.width || 0;
+        const h = st.height || 0;
+        if (w && h) {
+          resVal.textContent = Math.min(w, h) + 'p';
+          resInfo.textContent = 'Aktif: ' + w + '\u00d7' + h + (st.frameRate ? ' \u00b7 ' + Math.round(st.frameRate) + ' fps' : '');
+        } else {
+          resVal.textContent = 'Auto';
+          resInfo.textContent = 'Pelayar tidak melaporkan resolusi semasa.';
+        }
+        const list = supportedRes[state.facingMode];
+        if (list && !list.length) {
+          resInfo.textContent += ' (senarai resolusi tidak dapat dikesan, guna lalai pelayar)';
+        }
+      }
+
+      async function tryExact(track, w, h) {
+        const attempts = [[w, h], [h, w]];
+        for (const a of attempts) {
+          try {
+            await track.applyConstraints({ width: { exact: a[0] }, height: { exact: a[1] } });
+            const st = track.getSettings();
+            const lo = Math.min(st.width || 0, st.height || 0);
+            const hi = Math.max(st.width || 0, st.height || 0);
+            if (Math.abs(hi - w) <= 16 && Math.abs(lo - h) <= 16) return { h: h, w: hi };
+          } catch (e) {}
+        }
+        return null;
+      }
+
+      async function probeResolutions() {
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track) return;
+        const key = state.facingMode;
+        if (!supportedRes[key]) {
+          if (isRecording || isCountingDown) return;
+          resInfo.textContent = 'Mengesan resolusi yang disokong telefon...';
+          const caps = track.getCapabilities ? track.getCapabilities() : null;
+          const found = [];
+          for (const h of RES_CANDIDATES) {
+            const w = Math.round(h * 16 / 9);
+            if (caps && caps.width && caps.height) {
+              const hiMax = Math.max(caps.width.max || 0, caps.height.max || 0);
+              if (hiMax && hiMax < w - 16) continue;
+            }
+            const ok = await tryExact(track, w, h);
+            if (ok) found.push(ok);
+            if (stream === null || track.readyState === 'ended') return;
+          }
+          supportedRes[key] = found;
+          try { await track.applyConstraints(resConstraints(pickEffectiveRes(found) || state.resolution)); } catch (e) {}
+        }
+        effectiveRes = pickEffectiveRes(supportedRes[key]);
+        renderResChips();
+        updateResInfo();
+      }
+
+      async function chooseResolution(h) {
+        if (isRecording || isCountingDown) {
+          showToast('Berhenti rakam dahulu untuk tukar resolusi');
+          return;
+        }
+        state.resolution = h;
+        effectiveRes = h;
+        persistState();
+        renderResChips();
+        const track = stream && stream.getVideoTracks()[0];
+        if (!track) return;
+        try { await track.applyConstraints(resConstraints(h)); } catch (e) {}
+        const st = track.getSettings ? track.getSettings() : {};
+        const lo = Math.min(st.width || 0, st.height || 0);
+        if (Math.abs(lo - h) > 16) {
+          await startCamera(); // some browsers need a fresh stream to change resolution
+        }
+        updateResInfo();
+        showToast('Resolusi ' + resLabel(h));
+      }
+
+      function recorderBitrate() {
+        const track = stream && stream.getVideoTracks()[0];
+        const st = track && track.getSettings ? track.getSettings() : {};
+        const lo = Math.min(st.width || 0, st.height || 0) || state.resolution;
+        if (lo >= 2000) return 35000000;
+        if (lo >= 1400) return 16000000;
+        if (lo >= 1000) return 8000000;
+        if (lo >= 700) return 5000000;
+        return 2500000;
+      }
+
       // Camera initialization
       async function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1756,8 +2045,8 @@
             },
             video: {
               facingMode: { ideal: state.facingMode },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 }
+              width: { ideal: Math.round(state.resolution * 16 / 9) },
+              height: { ideal: state.resolution }
             }
           };
 
@@ -1767,6 +2056,8 @@
           await cameraVideo.play().catch(() => {});
           applyMicState();
           setupMicMeter();
+          updateResInfo();
+          probeResolutions();
           cameraFallback.classList.remove('visible');
           if (!isRecording) {
             statusDot.className = 'status-dot ready';
@@ -1933,9 +2224,9 @@
         clearPreviousRecording();
         const mimeType = pickSupportedMimeType();
         try {
-          mediaRecorder = mimeType
-            ? new MediaRecorder(stream, { mimeType: mimeType })
-            : new MediaRecorder(stream);
+          const recOpts = { videoBitsPerSecond: recorderBitrate() };
+          if (mimeType) recOpts.mimeType = mimeType;
+          mediaRecorder = new MediaRecorder(stream, recOpts);
         } catch (e) {
           try {
             mediaRecorder = new MediaRecorder(stream);
@@ -2162,18 +2453,17 @@
       });
 
       boxWidthSlider.addEventListener('input', (e) => {
-        state.boxWidth = Number(e.target.value);
-        prompterShell.style.width = state.boxWidth + '%';
-        prompterShell.style.maxWidth = state.boxWidth === 92 ? '680px' : 'none';
-        boxWidthVal.textContent = state.boxWidth + '%';
+        setBoxW(Number(e.target.value));
+        applyPrompterSize();
+        boxWidthVal.textContent = getBoxW() + '%';
         applyPrompterPosition();
         persistState();
       });
 
       boxHeightSlider.addEventListener('input', (e) => {
-        state.boxHeight = Number(e.target.value);
-        prompterShell.style.height = state.boxHeight + '%';
-        boxHeightVal.textContent = state.boxHeight + '%';
+        setBoxH(Number(e.target.value));
+        applyPrompterSize();
+        boxHeightVal.textContent = getBoxH() + '%';
         applyPrompterPosition();
         persistState();
       });
@@ -2397,8 +2687,8 @@
         if (!isResizing) return;
         e.preventDefault();
         const rect = prompterShell.getBoundingClientRect();
-        const maxW = Math.max(180, window.innerWidth - rect.left - 8);
-        const maxH = Math.max(90, window.innerHeight - rect.top - 138);
+        const maxW = Math.max(180, areaW() - rect.left - 8);
+        const maxH = Math.max(90, window.innerHeight - rect.top - bottomReserve());
         const w = Math.min(maxW, Math.max(180, rsStartW + (e.clientX - rsStartX)));
         const h = Math.min(maxH, Math.max(90, rsStartH + (e.clientY - rsStartY)));
         prompterShell.style.width = w + 'px';
@@ -2411,14 +2701,10 @@
         prompterShell.classList.remove('resizing');
         try { resizeHandle.releasePointerCapture(e.pointerId); } catch (err) {}
         const rect = prompterShell.getBoundingClientRect();
-        state.boxWidth = Math.max(40, Math.min(100, Math.round((rect.width / window.innerWidth) * 100)));
-        state.boxHeight = Math.max(15, Math.min(85, Math.round((rect.height / window.innerHeight) * 100)));
-        prompterShell.style.width = state.boxWidth + '%';
-        prompterShell.style.height = state.boxHeight + '%';
-        boxWidthSlider.value = state.boxWidth;
-        boxWidthVal.textContent = state.boxWidth + '%';
-        boxHeightSlider.value = state.boxHeight;
-        boxHeightVal.textContent = state.boxHeight + '%';
+        setBoxW(Math.max(40, Math.min(100, Math.round((rect.width / areaW()) * 100))));
+        setBoxH(Math.max(15, Math.min(85, Math.round((rect.height / window.innerHeight) * 100))));
+        applyPrompterSize();
+        syncSizeUI();
         applyPrompterPosition();
         persistState();
       }
@@ -2426,9 +2712,15 @@
       resizeHandle.addEventListener('pointerup', endResize);
       resizeHandle.addEventListener('pointercancel', endResize);
 
-      window.addEventListener('resize', () => {
+      function onLayoutChange() {
+        applyPrompterSize();
         applyPrompterPosition();
-      });
+        syncSizeUI();
+      }
+
+      window.addEventListener('resize', onLayoutChange);
+      if (landscapeMQ.addEventListener) landscapeMQ.addEventListener('change', onLayoutChange);
+      else if (landscapeMQ.addListener) landscapeMQ.addListener(onLayoutChange);
 
       // Init
       applyUIState();
