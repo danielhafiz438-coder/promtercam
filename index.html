@@ -301,6 +301,36 @@
       stroke-linejoin: round;
     }
 
+    /* Direct background control, separate from the window drag handle */
+    .quick-opacity {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: min(100%, 220px);
+      height: 30px;
+      padding: 0 8px;
+      margin: 0 auto;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .quick-opacity input[type="range"] {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 26px;
+      margin: 0;
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+
+    .quick-opacity output {
+      min-width: 4ch;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
     .prompter-body {
       position: relative;
       flex: 1;
@@ -374,12 +404,12 @@
 
     .prompter-fade-top {
       top: 0;
-      background: linear-gradient(to bottom, rgba(10, 11, 13, 0.65), rgba(10, 11, 13, 0));
+      background: linear-gradient(to bottom, rgba(10, 11, 13, var(--prompter-fade-alpha, 0.65)), rgba(10, 11, 13, 0));
     }
 
     .prompter-fade-bottom {
       bottom: 0;
-      background: linear-gradient(to top, rgba(10, 11, 13, 0.65), rgba(10, 11, 13, 0));
+      background: linear-gradient(to top, rgba(10, 11, 13, var(--prompter-fade-alpha, 0.65)), rgba(10, 11, 13, 0));
     }
 
     .prompter-hint {
@@ -1235,6 +1265,11 @@
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         </button>
       </div>
+      <div class="quick-opacity" title="Laraskan kegelapan latar skrip">
+        <label for="quickOpacitySlider">Latar</label>
+        <input id="quickOpacitySlider" type="range" min="0" max="100" value="58" aria-label="Kegelapan latar skrip" />
+        <output id="quickOpacityVal" for="quickOpacitySlider">58%</output>
+      </div>
       <div class="prompter-body">
         <div class="prompter-fade-top"></div>
         <div id="eyelineBar" class="eyeline-bar"></div>
@@ -1348,7 +1383,7 @@
               <span>Kegelapan Latar Skrip</span>
               <span id="opacityVal">58%</span>
             </div>
-            <input id="opacitySlider" type="range" min="0" max="90" value="58" />
+            <input id="opacitySlider" type="range" min="0" max="100" value="58" aria-label="Kegelapan latar skrip" />
           </div>
 
           <div class="setting-item">
@@ -1587,6 +1622,8 @@
       const resizeHandle = document.getElementById('resizeHandle');
       const opacitySlider = document.getElementById('opacitySlider');
       const opacityVal = document.getElementById('opacityVal');
+      const quickOpacitySlider = document.getElementById('quickOpacitySlider');
+      const quickOpacityVal = document.getElementById('quickOpacityVal');
       const countdownVal = document.getElementById('countdownVal');
       const posVal = document.getElementById('posVal');
       const frameVal = document.getElementById('frameVal');
@@ -1726,6 +1763,20 @@
         });
       }
 
+      // Update only the background: keep the script text, scroll and position intact.
+      function applyOpacityState() {
+        state.opacity = Math.max(0, Math.min(100, Math.round(state.opacity)));
+        const alpha = state.opacity / 100;
+        const blur = alpha === 0 ? 'none' : 'blur(' + Math.min(8, alpha * 8 / 0.58).toFixed(2) + 'px)';
+        prompterShell.style.background = 'rgba(10, 11, 13, ' + alpha + ')';
+        prompterShell.style.backdropFilter = blur;
+        prompterShell.style.webkitBackdropFilter = blur;
+        prompterShell.style.setProperty('--prompter-fade-alpha', Math.min(0.65, alpha * 0.65 / 0.58).toFixed(3));
+        prompterShell.style.borderColor = state.opacity > 10 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
+        opacitySlider.value = quickOpacitySlider.value = state.opacity;
+        opacityVal.textContent = quickOpacityVal.textContent = state.opacity + '%';
+      }
+
       function applyUIState() {
         // Script text
         prompterTrack.textContent = state.script.trim() || 'Tekan butang Skrip di bawah untuk masukkan teks anda.';
@@ -1746,13 +1797,7 @@
         applyPrompterPosition();
         syncSizeUI();
 
-        const alpha = (state.opacity / 100).toFixed(2);
-        prompterShell.style.background = 'rgba(10, 11, 13, ' + alpha + ')';
-        prompterShell.style.backdropFilter = state.opacity > 5 ? 'blur(8px)' : 'none';
-        prompterShell.style.webkitBackdropFilter = state.opacity > 5 ? 'blur(8px)' : 'none';
-        prompterShell.style.borderColor = state.opacity > 10 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.04)';
-        opacitySlider.value = state.opacity;
-        opacityVal.textContent = state.opacity + '%';
+        applyOpacityState();
 
         prompterShell.classList.toggle('hidden', !state.prompterVisible);
         togglePrompterBtn.classList.toggle('active', state.prompterVisible);
@@ -2524,11 +2569,14 @@
         persistState();
       });
 
-      opacitySlider.addEventListener('input', (e) => {
+      function onOpacityInput(e) {
         state.opacity = Number(e.target.value);
-        applyUIState();
+        applyOpacityState();
         persistState();
-      });
+      }
+
+      opacitySlider.addEventListener('input', onOpacityInput);
+      quickOpacitySlider.addEventListener('input', onOpacityInput);
 
       document.querySelectorAll('#countdownChips .chip').forEach((chip) => {
         chip.addEventListener('click', () => {
