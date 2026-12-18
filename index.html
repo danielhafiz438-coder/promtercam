@@ -70,6 +70,10 @@
       background: #0a0b0d;
     }
 
+    #cameraVideo.front-preview {
+      object-fit: contain;
+    }
+
     #cameraVideo.mirrored {
       transform: scaleX(-1);
     }
@@ -1228,7 +1232,7 @@
 </head>
 <body>
   <div class="app">
-    <video id="cameraVideo" autoplay playsinline muted class="mirrored"></video>
+    <video id="cameraVideo" autoplay playsinline muted class="front-preview mirrored"></video>
 
     <div class="frame-guide">
       <div id="frameBox" class="frame-box"></div>
@@ -1974,7 +1978,9 @@
 
       function resConstraints(h) {
         const long = Math.round(h * 16 / 9);
-        const portrait = window.innerHeight > window.innerWidth;
+        // Prefer the front camera's usual landscape capture mode. The browser
+        // rotates its frames for portrait, without requesting a portrait crop.
+        const portrait = state.facingMode !== 'user' && window.innerHeight > window.innerWidth;
         return { width: { ideal: portrait ? h : long }, height: { ideal: portrait ? long : h } };
       }
 
@@ -2024,7 +2030,8 @@
       }
 
       async function tryExact(track, w, h) {
-        const attempts = window.innerHeight > window.innerWidth ? [[h, w], [w, h]] : [[w, h], [h, w]];
+        const portrait = state.facingMode !== 'user' && window.innerHeight > window.innerWidth;
+        const attempts = portrait ? [[h, w], [w, h]] : [[w, h], [h, w]];
         for (const a of attempts) {
           try {
             await track.applyConstraints({ width: { exact: a[0] }, height: { exact: a[1] } });
@@ -2093,9 +2100,12 @@
         return 2500000;
       }
 
-      // Explicit cover sizing avoids a stale native video layout after iOS camera switches.
+      // Size each preview explicitly after iOS camera switches. Preserve the entire
+      // camera frame for the front lens, and keep the rear camera full-screen.
       function applyCameraMirror() {
-        cameraVideo.classList.toggle('mirrored', state.facingMode === 'user' && state.mirrorCam);
+        const front = state.facingMode === 'user';
+        cameraVideo.classList.toggle('front-preview', front);
+        cameraVideo.classList.toggle('mirrored', front && state.mirrorCam);
       }
 
       function fitCameraPreview() {
@@ -2105,16 +2115,19 @@
         const cw = container && container.clientWidth;
         const ch = container && container.clientHeight;
         if (!vw || !vh || !cw || !ch) return;
-        const scale = Math.max(cw / vw, ch / vh);
-        const w = Math.ceil(vw * scale);
-        const h = Math.ceil(vh * scale);
+        const front = state.facingMode === 'user';
+        // Cover crops the frame on tall screens and makes selfies look zoomed in.
+        // Contain the whole front-camera image instead, preserving its natural ratio.
+        const scale = front ? Math.min(cw / vw, ch / vh) : Math.max(cw / vw, ch / vh);
+        const w = front ? vw * scale : Math.ceil(vw * scale);
+        const h = front ? vh * scale : Math.ceil(vh * scale);
         cameraVideo.style.width = w + 'px';
         cameraVideo.style.height = h + 'px';
         cameraVideo.style.left = (cw - w) / 2 + 'px';
         cameraVideo.style.top = (ch - h) / 2 + 'px';
         // The element now matches the actual frame aspect ratio, so native object-fit
         // does not need to crop or scale the camera a second time.
-        cameraVideo.style.objectFit = 'fill';
+        cameraVideo.style.objectFit = front ? 'contain' : 'fill';
       }
 
       function attachCameraPreview() {
