@@ -67,9 +67,9 @@
       background: var(--bg);
     }
 
-    #cameraVideo.fill-screen, #cameraCanvas.fill-screen { object-fit: cover; }
+    #cameraVideo.fill-screen { object-fit: cover; }
     #cameraVideo.mirrored, #cameraCanvas.mirrored { transform: scaleX(-1); }
-    #cameraCanvas { z-index: 1; visibility: hidden; }
+    #cameraCanvas { z-index: 1; visibility: hidden; object-fit: fill; }
     #cameraCanvas.visible { visibility: visible; }
 
     /* Framing guide overlay */
@@ -1441,10 +1441,10 @@
           <div class="setting-item">
             <div class="setting-top">
               <span>Panduan Bingkai</span>
-              <span id="frameVal">Penuh</span>
+              <span id="frameVal">Tiada</span>
             </div>
             <div class="chip-row" id="frameChips">
-              <button class="chip active" data-frame="off" type="button">Penuh</button>
+              <button class="chip active" data-frame="off" type="button">Tiada</button>
               <button class="chip" data-frame="9-16" type="button">9:16</button>
               <button class="chip" data-frame="16-9" type="button">16:9</button>
               <button class="chip" data-frame="1-1" type="button">1:1</button>
@@ -1545,7 +1545,7 @@
         lBoxHeight: 70,
         lBoxWidth: 62,
         resolution: 0,
-        fillScreen: false,
+        fillScreen: true,
         frontResolution: 0,
         countdownSound: true,
         opacity: 58,
@@ -1839,7 +1839,7 @@
           frameBox.classList.add('active', 'ratio-' + state.frame);
           frameVal.textContent = state.frame.replace('-', ':');
         } else {
-          frameVal.textContent = 'Penuh';
+          frameVal.textContent = 'Tiada';
         }
 
         // Countdown label
@@ -1980,6 +1980,7 @@
       const currentTrack = () => stream?.getVideoTracks()[0];
       let activeMode = null;
       let cancelPreview = null;
+      let refreshPreview = null;
       let finishing = false;
 
       function cameraReady() {
@@ -2047,8 +2048,24 @@
         });
       }
 
-      // On iOS bypass the native video layer. Keep the canvas proportional to the
-      // decoded frame, with CSS handling viewport changes independently.
+      // Crop only the displayed preview. The recorder still receives the source stream.
+      function drawCameraFrame(ctx, video, width, height, fill) {
+        const w = video.videoWidth, h = video.videoHeight;
+        const ratio = width / height;
+        if (fill) {
+          const sw = Math.min(w, h * ratio);
+          const sh = Math.min(h, w / ratio);
+          ctx.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, width, height);
+        } else {
+          const scale = Math.min(width / w, height / h);
+          const dw = w * scale, dh = h * scale;
+          ctx.fillStyle = '#0a0b0d';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(video, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        }
+      }
+
+      // On iOS match the canvas bitmap to the app viewport, including on rotation.
       function startPreview(video) {
         const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2057,29 +2074,51 @@
         if (!ctx) return;
         const callbacks = typeof video.requestVideoFrameCallback === 'function';
         let id, stopped = false, last = -Infinity;
+        const container = cameraCanvas.parentElement;
+        let width, height;
+        function paint() {
+          if (stopped || video !== cameraVideo || !cameraReady() || document.hidden || !width || !height) return;
+          try {
+            if (cameraCanvas.width !== width) cameraCanvas.width = width;
+            if (cameraCanvas.height !== height) cameraCanvas.height = height;
+            drawCameraFrame(ctx, video, width, height, state.fillScreen);
+            cameraCanvas.classList.add('visible');
+          } catch { cameraCanvas.classList.remove('visible'); }
+        }
+        function resize() {
+          const cw = container.clientWidth, ch = container.clientHeight;
+          if (!cw || !ch) return;
+          const scale = Math.min(window.devicePixelRatio || 1, 1440 / Math.max(cw, ch));
+          width = Math.round(cw * scale);
+          height = Math.round(ch * scale);
+          paint();
+        }
         function draw(now) {
           if (stopped || video !== cameraVideo) return;
-          const w = video.videoWidth, h = video.videoHeight;
-          if (w && h && cameraReady() && !document.hidden && now - last >= 31) {
-            const scale = Math.min(1, 1440 / Math.max(w,h));
-            const width = Math.round(w * scale), height = Math.round(h * scale);
-            try {
-              if (cameraCanvas.width !== width) cameraCanvas.width = width;
-              if (cameraCanvas.height !== height) cameraCanvas.height = height;
-              ctx.drawImage(video, 0, 0, width, height);
-              cameraCanvas.classList.add('visible');
-              last = now;
-            } catch { cameraCanvas.classList.remove('visible'); }
+          if (now - last >= 31) {
+            paint();
+            last = now;
           }
           id = callbacks ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
         }
+        const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+        observer?.observe(container);
+        window.addEventListener('resize', resize);
+        video.addEventListener('resize', resize);
+        refreshPreview = resize;
         cancelPreview = () => {
           stopped = true;
+          refreshPreview = null;
+          observer?.disconnect();
+          window.removeEventListener('resize', resize);
+          video.removeEventListener('resize', resize);
           if (callbacks) video.cancelVideoFrameCallback?.(id);
           else cancelAnimationFrame(id);
           cameraCanvas.classList.remove('visible');
         };
-        draw(performance.now());
+        resize();
+        last = performance.now();
+        draw(last);
       }
 
       function stopCameraStream() {
@@ -2615,6 +2654,7 @@
       fitButtons.forEach(b => b.addEventListener('click', () => {
         state.fillScreen = b.dataset.fit === 'cover';
         applyCameraMirror();
+        refreshPreview?.();
         persistState();
       }));
 
