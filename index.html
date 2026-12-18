@@ -78,6 +78,22 @@
       transform: scaleX(-1);
     }
 
+    /* Draw decoded selfie frames independently of the iOS native video layer. */
+    #frontPreviewCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      visibility: hidden;
+      background: #0a0b0d;
+    }
+
+    #frontPreviewCanvas.visible {
+      visibility: visible;
+    }
+
     /* Framing guide overlay */
     .frame-guide {
       position: absolute;
@@ -1233,6 +1249,7 @@
 <body>
   <div class="app">
     <video id="cameraVideo" autoplay playsinline muted class="front-preview mirrored"></video>
+    <canvas id="frontPreviewCanvas" aria-hidden="true"></canvas>
 
     <div class="frame-guide">
       <div id="frameBox" class="frame-box"></div>
@@ -1541,6 +1558,7 @@
         lBoxHeight: 70,
         lBoxWidth: 62,
         resolution: 1080,
+        frontResolution: 0,
         countdownSound: true,
         opacity: 58,
         countdown: 3,
@@ -1578,6 +1596,7 @@
 
       // DOM refs
       let cameraVideo = document.getElementById('cameraVideo');
+      const frontPreviewCanvas = document.getElementById('frontPreviewCanvas');
       const cameraFallback = document.getElementById('cameraFallback');
       const fallbackMsg = document.getElementById('fallbackMsg');
       const retryCameraBtn = document.getElementById('retryCameraBtn');
@@ -1660,6 +1679,7 @@
       // Runtime state
       let stream = null;
       let cameraBusy = false;
+      let frontPreviewRaf = null;
       let mediaRecorder = null;
       let recordedChunks = [];
       let recordedBlob = null;
@@ -1970,6 +1990,7 @@
       let effectiveRes = 0;
 
       function resLabel(h) {
+        if (h === 0) return 'Auto';
         if (h === 2160) return '4K (2160p)';
         if (h === 1440) return '2K (1440p)';
         if (h === 1080) return 'Full HD (1080p)';
@@ -1978,10 +1999,27 @@
 
       function resConstraints(h) {
         const long = Math.round(h * 16 / 9);
-        // Prefer the front camera's usual landscape capture mode. The browser
-        // rotates its frames for portrait, without requesting a portrait crop.
-        const portrait = state.facingMode !== 'user' && window.innerHeight > window.innerWidth;
+        const portrait = window.innerHeight > window.innerWidth;
         return { width: { ideal: portrait ? h : long }, height: { ideal: portrait ? long : h } };
+      }
+
+      function frontResConstraints(h) {
+        // Auto requests the native camera format with no imposed frame size.
+        // An explicit user resolution is a single soft target, not a forced 16:9 crop.
+        if (!h) return {};
+        const constraints = { height: { ideal: h } };
+        const supported = navigator.mediaDevices.getSupportedConstraints
+          ? navigator.mediaDevices.getSupportedConstraints() : {};
+        if (supported.resizeMode) constraints.resizeMode = { ideal: 'none' };
+        return constraints;
+      }
+
+      function frontResolutionChoices(track) {
+        let caps = {};
+        try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
+        const limits = [caps.width && caps.width.max, caps.height && caps.height.max].filter(Number.isFinite);
+        const maxShortSide = limits.length === 2 ? Math.min(...limits) : 1080;
+        return [{ h: 0 }, ...RES_CANDIDATES.filter(h => h <= maxShortSide).map(h => ({ h }))];
       }
 
       function pickEffectiveRes(list) {
@@ -2024,13 +2062,18 @@
           resInfo.textContent = 'Pelayar tidak melaporkan resolusi semasa.';
         }
         const list = supportedRes[state.facingMode];
-        if (list && !list.length) {
+        if (state.facingMode === 'user') {
+          resInfo.textContent += ' · Kamera depan: format asal (Auto atau sasaran resolusi).';
+          if (cameraVideo.srcObject === stream && cameraVideo.videoWidth && cameraVideo.videoHeight) {
+            resInfo.textContent += ' Pratonton: ' + cameraVideo.videoWidth + '×' + cameraVideo.videoHeight + '.';
+          }
+        } else if (list && !list.length) {
           resInfo.textContent += ' (senarai resolusi tidak dapat dikesan, guna lalai pelayar)';
         }
       }
 
       async function tryExact(track, w, h) {
-        const portrait = state.facingMode !== 'user' && window.innerHeight > window.innerWidth;
+        const portrait = window.innerHeight > window.innerWidth;
         const attempts = portrait ? [[h, w], [w, h]] : [[w, h], [h, w]];
         for (const a of attempts) {
           try {
@@ -2048,6 +2091,15 @@
         const track = stream && stream.getVideoTracks()[0];
         if (!track) return;
         const key = state.facingMode;
+        if (key === 'user') {
+          // Do not repeatedly reconfigure the selfie camera; iOS can retain a cropped
+          // renderer or capture mode after exact resolution probes.
+          supportedRes[key] = frontResolutionChoices(track);
+          effectiveRes = state.frontResolution;
+          renderResChips();
+          updateResInfo();
+          return;
+        }
         if (!supportedRes[key]) {
           if (isRecording || isCountingDown) return;
           resInfo.textContent = 'Mengesan resolusi yang disokong telefon...';
@@ -2080,12 +2132,13 @@
           showToast('Berhenti rakam dahulu untuk tukar resolusi');
           return;
         }
-        state.resolution = h;
+        if (state.facingMode === 'user') state.frontResolution = h;
+        else state.resolution = h;
         effectiveRes = h;
         persistState();
         renderResChips();
         if (stream && await startCamera()) {
-          showToast('Resolusi ' + resLabel(effectiveRes || h));
+          showToast('Resolusi ' + resLabel(effectiveRes));
         }
       }
 
@@ -2100,8 +2153,8 @@
         return 2500000;
       }
 
-      // Size each preview explicitly after iOS camera switches. Preserve the entire
-      // camera frame for the front lens, and keep the rear camera full-screen.
+      // Keep the rear camera full-screen and the selfie preview independent of
+      // WebKit's native video compositor, which can mis-size camera streams.
       function applyCameraMirror() {
         const front = state.facingMode === 'user';
         cameraVideo.classList.toggle('front-preview', front);
@@ -2109,25 +2162,87 @@
       }
 
       function fitCameraPreview() {
+        // The front canvas fits decoded frames itself. Never force dimensions
+        // onto the front video element; native contain is the fallback.
+        if (state.facingMode === 'user') return;
         const container = cameraVideo.parentElement;
         const vw = cameraVideo.videoWidth;
         const vh = cameraVideo.videoHeight;
         const cw = container && container.clientWidth;
         const ch = container && container.clientHeight;
         if (!vw || !vh || !cw || !ch) return;
-        const front = state.facingMode === 'user';
-        // Cover crops the frame on tall screens and makes selfies look zoomed in.
-        // Contain the whole front-camera image instead, preserving its natural ratio.
-        const scale = front ? Math.min(cw / vw, ch / vh) : Math.max(cw / vw, ch / vh);
-        const w = front ? vw * scale : Math.ceil(vw * scale);
-        const h = front ? vh * scale : Math.ceil(vh * scale);
+        const scale = Math.max(cw / vw, ch / vh);
+        const w = Math.ceil(vw * scale);
+        const h = Math.ceil(vh * scale);
         cameraVideo.style.width = w + 'px';
         cameraVideo.style.height = h + 'px';
         cameraVideo.style.left = (cw - w) / 2 + 'px';
         cameraVideo.style.top = (ch - h) / 2 + 'px';
         // The element now matches the actual frame aspect ratio, so native object-fit
         // does not need to crop or scale the camera a second time.
-        cameraVideo.style.objectFit = front ? 'contain' : 'fill';
+        cameraVideo.style.objectFit = 'fill';
+      }
+
+      function containedFrameRect(vw, vh, cw, ch) {
+        const scale = Math.min(cw / vw, ch / vh);
+        const w = vw * scale;
+        const h = vh * scale;
+        return { x: (cw - w) / 2, y: (ch - h) / 2, w, h };
+      }
+
+      function stopFrontPreview() {
+        if (frontPreviewRaf !== null) cancelAnimationFrame(frontPreviewRaf);
+        frontPreviewRaf = null;
+        frontPreviewCanvas.classList.remove('visible');
+      }
+
+      function paintFrontFrame(source, ctx) {
+        const vw = source.videoWidth;
+        const vh = source.videoHeight;
+        const parent = frontPreviewCanvas.parentElement;
+        if (source.readyState < 2 || !vw || !vh || !parent.clientWidth || !parent.clientHeight) return false;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cw = Math.round(parent.clientWidth * dpr);
+        const ch = Math.round(parent.clientHeight * dpr);
+        if (frontPreviewCanvas.width !== cw) frontPreviewCanvas.width = cw;
+        if (frontPreviewCanvas.height !== ch) frontPreviewCanvas.height = ch;
+
+        const rect = containedFrameRect(vw, vh, cw, ch);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#0a0b0d';
+        ctx.fillRect(0, 0, cw, ch);
+
+        if (state.mirrorCam) {
+          ctx.translate(cw, 0);
+          ctx.scale(-1, 1);
+        }
+        // Use the whole decoded frame, not the cropped/stretched native video layer.
+        ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        frontPreviewCanvas.classList.add('visible');
+        return true;
+      }
+
+      function startFrontPreview() {
+        stopFrontPreview();
+        if (state.facingMode !== 'user') return;
+        const source = cameraVideo;
+        const ctx = frontPreviewCanvas.getContext('2d', { alpha: false });
+        if (!ctx) return; // Native contain preview is still visible.
+        let lastPaint = -Infinity;
+        function frame(now) {
+          frontPreviewRaf = null;
+          if (cameraVideo !== source || !stream || state.facingMode !== 'user') return;
+          if (now - lastPaint >= 32) {
+            try {
+              if (paintFrontFrame(source, ctx)) lastPaint = now;
+            } catch (e) {
+              frontPreviewCanvas.classList.remove('visible');
+            }
+          }
+          frontPreviewRaf = requestAnimationFrame(frame);
+        }
+        frontPreviewRaf = requestAnimationFrame(frame);
       }
 
       function attachCameraPreview() {
@@ -2144,6 +2259,8 @@
         for (const event of ['loadedmetadata', 'loadeddata', 'resize', 'playing']) {
           preview.addEventListener(event, fitCameraPreview);
         }
+        preview.addEventListener('loadedmetadata', updateResInfo);
+        preview.addEventListener('resize', updateResInfo);
         preview.srcObject = stream;
       }
 
@@ -2164,8 +2281,9 @@
         statusText.textContent = 'Memuat...';
         try {
           stopCameraStream();
+          const front = state.facingMode === 'user';
           const known = supportedRes[state.facingMode];
-          const requestedRes = (known && pickEffectiveRes(known)) || state.resolution;
+          const requestedRes = front ? state.frontResolution : ((known && pickEffectiveRes(known)) || state.resolution);
           const constraints = {
             audio: {
               echoCancellation: true,
@@ -2173,7 +2291,7 @@
             },
             video: {
               facingMode: { ideal: state.facingMode },
-              ...resConstraints(requestedRes)
+              ...(front ? frontResConstraints(requestedRes) : resConstraints(requestedRes))
             }
           };
 
@@ -2186,6 +2304,7 @@
           await cameraVideo.play().catch(() => {});
           fitCameraPreview();
           requestAnimationFrame(fitCameraPreview);
+          if (front) startFrontPreview();
           setupMicMeter();
           updateResInfo();
           cameraFallback.classList.remove('visible');
@@ -2213,6 +2332,7 @@
       }
 
       function stopCameraStream() {
+        stopFrontPreview();
         teardownMicMeter();
         cameraVideo.pause();
         cameraVideo.srcObject = null;
