@@ -8,7 +8,7 @@ Live: https://danielhafiz438-coder.github.io/promtercam/
 
 [Tonton atau muat turun iklan PrompterCam (15 saat, MP4)](media/PrompterCam-15s.mp4)
 
-Kesan Hit Spark daripada pixelfx digunakan di bawah [lesen MIT](media/pixelfx-LICENSE.txt).
+Iklan motion graphics menegak dengan muzik dan kesan bunyi asal, tanpa narasi.
 
 ## Ciri Utama
 - Pratonton kamera dengan teleprompter boleh seret & ubah saiz (portrait & landscape)
