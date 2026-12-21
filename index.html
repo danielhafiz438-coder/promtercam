@@ -2,6 +2,8 @@
 <html lang="ms">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
@@ -22,7 +24,6 @@
       --text: #f4f4f5;
       --text-muted: #a1a1aa;
       --accent: #ef4444;
-      --accent-hover: #dc2626;
       --ok: #10b981;
       --amber: #f59e0b;
       --radius: 16px;
@@ -1589,7 +1590,9 @@
         prompterVisible: true,
         posMode: 'top',
         customX: -1,
-        customY: -1
+        customY: -1,
+        lCustomX: -1,
+        lCustomY: -1
       };
 
       // Load and sanitize saved preferences safely
@@ -1633,10 +1636,17 @@
         }
       } catch (e) {}
 
-      function persistState() {
+      let persistTimer = null;
+      function flushState() {
+        clearTimeout(persistTimer);
+        persistTimer = null;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {}
+      }
+      function persistState() {
+        clearTimeout(persistTimer);
+        persistTimer = setTimeout(flushState, 200);
       }
 
       // DOM refs
@@ -1758,6 +1768,12 @@
       function getBoxH() { return isLand() ? state.lBoxHeight : state.boxHeight; }
       function setBoxW(v) { if (isLand()) state.lBoxWidth = v; else state.boxWidth = v; }
       function setBoxH(v) { if (isLand()) state.lBoxHeight = v; else state.boxHeight = v; }
+      function getCustomX() { return isLand() ? state.lCustomX : state.customX; }
+      function getCustomY() { return isLand() ? state.lCustomY : state.customY; }
+      function setCustomPos(x, y) {
+        if (isLand()) { state.lCustomX = x; state.lCustomY = y; }
+        else { state.customX = x; state.customY = y; }
+      }
 
       function syncSizeUI() {
         boxWidthSlider.value = getBoxW();
@@ -1795,10 +1811,7 @@
       function updateScriptStats() {
         const trimmed = state.script.trim();
         const words = trimmed ? trimmed.split(/\s+/).length : 0;
-        const estMinutes = words > 0 ? Math.max(1, Math.round((words / 130) * 10) / 10) : 0;
-        scriptStats.textContent = words === 0
-          ? '0 patah perkataan'
-          : words + ' patah perkataan (anggaran ' + estMinutes + ' min)';
+        scriptStats.textContent = words + ' patah perkataan';
       }
 
       function clampPosition(leftPx, topPx) {
@@ -1816,8 +1829,10 @@
       }
 
       function applyPrompterPosition() {
-        if (state.posMode === 'custom' && state.customX >= 0 && state.customY >= 0) {
-          const clamped = clampPosition(state.customX, state.customY);
+        const cx = getCustomX();
+        const cy = getCustomY();
+        if (state.posMode === 'custom' && cx >= 0 && cy >= 0) {
+          const clamped = clampPosition(cx, cy);
           prompterShell.style.left = clamped.left + 'px';
           prompterShell.style.top = clamped.top + 'px';
           prompterShell.style.bottom = 'auto';
@@ -2002,7 +2017,8 @@
           barLevels[i] = target > barLevels[i] ? target : barLevels[i] * 0.82 + target * 0.18;
           const v = barLevels[i];
           micBars[i].style.transform = 'scaleY(' + v.toFixed(3) + ')';
-          micBars[i].className = 'mic-bar' + (v > 0.9 ? ' peak' : v > 0.7 ? ' hot' : '');
+          const cls = 'mic-bar' + (v > 0.9 ? ' peak' : v > 0.7 ? ' hot' : '');
+          if (micBars[i].className !== cls) micBars[i].className = cls;
         }
       }
 
@@ -2775,18 +2791,23 @@
         }, 120);
       }
 
+      function cancelCountdown() {
+        if (!isCountingDown) return;
+        clearInterval(countdownInterval);
+        clearTimeout(goDelayTimer);
+        clearTimeout(playGoTimer);
+        countdownInterval = null;
+        goDelayTimer = null;
+        playGoTimer = null;
+        isCountingDown = false;
+        countdownOverlay.classList.remove('visible');
+      }
+
       function handleShutterClick() {
         if (previewBackdrop.classList.contains('open')) return;
         if (finishing) { showToast('Video sedang diproses…'); return; }
         if (isCountingDown) {
-          clearInterval(countdownInterval);
-          clearTimeout(goDelayTimer);
-          clearTimeout(playGoTimer);
-          countdownInterval = null;
-          goDelayTimer = null;
-          playGoTimer = null;
-          isCountingDown = false;
-          countdownOverlay.classList.remove('visible');
+          cancelCountdown();
           return;
         }
         if (isRecording) {
@@ -2864,7 +2885,7 @@
       fitButtons.forEach(b => b.addEventListener('click', () => {
         state.fillScreen = b.dataset.fit === 'cover';
         applyCameraMirror();
-        refreshPreview?.();
+        refreshPreview?.(true);
         persistState();
       }));
 
@@ -3130,7 +3151,9 @@
             cameraVideo.play().catch(() => {});
           }
         } else if (document.visibilityState === 'hidden') {
+          cancelCountdown();
           releaseWakeLock();
+          flushState();
         }
         if (!document.hidden) {
           if (state.micEnabled && stream?.getAudioTracks().length && !previewBackdrop.classList.contains('open')) configureAudioSession();
@@ -3146,6 +3169,7 @@
       let dragOffsetY = 0;
 
       prompterDragBar.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (e.target && e.target.closest('#resetPosBtn, .shell-tool')) return;
         e.preventDefault();
         const rect = prompterShell.getBoundingClientRect();
@@ -3169,8 +3193,7 @@
         prompterShell.style.left = clamped.left + 'px';
         prompterShell.style.top = clamped.top + 'px';
         state.posMode = 'custom';
-        state.customX = Math.round(clamped.left);
-        state.customY = Math.round(clamped.top);
+        setCustomPos(Math.round(clamped.left), Math.round(clamped.top));
       });
 
       function endPrompterDrag(e) {
@@ -3190,8 +3213,7 @@
       resetPosBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         state.posMode = 'top';
-        state.customX = -1;
-        state.customY = -1;
+        setCustomPos(-1, -1);
         applyPrompterPosition();
         persistState();
         showToast('Kedudukan kembali ke atas');
@@ -3201,8 +3223,7 @@
         chip.addEventListener('click', () => {
           state.posMode = chip.dataset.pos;
           if (state.posMode !== 'custom') {
-            state.customX = -1;
-            state.customY = -1;
+            setCustomPos(-1, -1);
           }
           applyPrompterPosition();
           persistState();
@@ -3217,6 +3238,7 @@
       let rsStartH = 0;
 
       resizeHandle.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         const rect = prompterShell.getBoundingClientRect();
@@ -3227,8 +3249,7 @@
         rsStartH = rect.height;
         // Pin the box at its current spot so only the right/bottom edges move
         state.posMode = 'custom';
-        state.customX = Math.round(rect.left);
-        state.customY = Math.round(rect.top);
+        setCustomPos(Math.round(rect.left), Math.round(rect.top));
         prompterShell.style.left = rect.left + 'px';
         prompterShell.style.top = rect.top + 'px';
         prompterShell.style.bottom = 'auto';
@@ -3285,6 +3306,8 @@
       else if (landscapeMQ.addListener) landscapeMQ.addListener(onLayoutChange);
 
       window.addEventListener('pagehide', (e) => {
+        cancelCountdown();
+        flushState();
         if (e.persisted) return;
         clearPreviousRecording();
         stopCameraStream();

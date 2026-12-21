@@ -2,6 +2,8 @@
 
 Aplikasi web teleprompter & perakam video satu fail (PWA) — baca skrip dan rakam terus daripada kamera peranti tanpa backend.
 
+Live: https://danielhafiz438-coder.github.io/promtercam/
+
 ## Ciri Utama
 - Pratonton kamera dengan teleprompter boleh seret & ubah saiz (portrait & landscape)
 - Kira detik dengan bunyi alert, auto-skrol, dan meter paras mikrofon
@@ -14,6 +16,11 @@ Aplikasi web teleprompter & perakam video satu fail (PWA) — baca skrip dan rak
 - `ArrowUp` / `ArrowDown` — Lajukan / perlahankan skrol
 - `+` / `-` — Besarkan / kecilkan tulisan
 - `Escape` — Tutup panel skrip/tetapan atau pratonton rakaman
+
+## Semakan Asas
+```bash
+node --test tests/smoke.test.mjs
+```
 
 ## Had Diketahui
 - Bitrate video dihadkan maksimum 20 Mbps (4K: 20 Mbps, 1440p: 16 Mbps, 1080p: 10 Mbps, 720p: 5 Mbps, 480p: 2.5 Mbps).
