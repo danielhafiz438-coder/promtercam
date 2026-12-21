@@ -1361,7 +1361,7 @@
               <span>Tinggi Kotak Skrip</span>
               <span id="boxHeightVal">36%</span>
             </div>
-            <input id="boxHeightSlider" type="range" min="15" max="85" value="36" />
+            <input id="boxHeightSlider" type="range" min="10" max="88" value="36" />
           </div>
 
           <div class="setting-item">
@@ -1369,7 +1369,7 @@
               <span>Lebar Kotak Skrip</span>
               <span id="boxWidthVal">92%</span>
             </div>
-            <input id="boxWidthSlider" type="range" min="40" max="100" value="92" />
+            <input id="boxWidthSlider" type="range" min="15" max="100" value="92" />
           </div>
 
           <div class="setting-item">
@@ -1537,7 +1537,7 @@
         speed: 48,
         fontSize: 28,
         boxHeight: 36,
-        boxWidth: 92,
+        boxWidth: window.innerWidth > 900 ? 48 : 92,
         lBoxHeight: 70,
         lBoxWidth: 62,
         resolution: 0,
@@ -1565,10 +1565,10 @@
       const NUMBER_LIMITS = {
         speed: [10, 150],
         fontSize: [14, 96],
-        boxHeight: [15, 85],
-        boxWidth: [40, 100],
-        lBoxHeight: [15, 85],
-        lBoxWidth: [40, 100],
+        boxHeight: [10, 88],
+        boxWidth: [15, 100],
+        lBoxHeight: [10, 88],
+        lBoxWidth: [15, 100],
         opacity: [0, 100]
       };
       const ENUM_LIMITS = {
@@ -1747,9 +1747,9 @@
       }
 
       function applyPrompterSize() {
-        prompterShell.style.width = Math.round(areaW() * getBoxW() / 100) + 'px';
-        prompterShell.style.height = Math.round(window.innerHeight * getBoxH() / 100) + 'px';
-        prompterShell.style.maxWidth = (!isLand() && getBoxW() === 92) ? '680px' : 'none';
+        prompterShell.style.width = Math.max(180, Math.round(areaW() * getBoxW() / 100)) + 'px';
+        prompterShell.style.height = Math.max(90, Math.round(window.innerHeight * getBoxH() / 100)) + 'px';
+        prompterShell.style.maxWidth = 'none';
       }
 
       function showToast(msg) {
@@ -3238,8 +3238,8 @@
         prompterShell.classList.remove('resizing');
         try { resizeHandle.releasePointerCapture(e.pointerId); } catch (err) {}
         const rect = prompterShell.getBoundingClientRect();
-        setBoxW(Math.max(40, Math.min(100, Math.round((rect.width / areaW()) * 100))));
-        setBoxH(Math.max(15, Math.min(85, Math.round((rect.height / window.innerHeight) * 100))));
+        setBoxW(Math.max(15, Math.min(100, Math.round((rect.width / areaW()) * 100))));
+        setBoxH(Math.max(10, Math.min(88, Math.round((rect.height / window.innerHeight) * 100))));
         applyPrompterSize();
         syncSizeUI();
         applyPrompterPosition();
