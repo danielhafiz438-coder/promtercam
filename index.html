@@ -1018,15 +1018,14 @@
       inset: 0;
       z-index: 80;
       background: rgba(0, 0, 0, 0.84);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
 
-    .modal-backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; }
     #lastRecordingBtn[hidden], .save-actions [hidden] { display: none !important; }
     .modal-backdrop.open {
       display: flex;
@@ -1554,7 +1553,7 @@
       </div>
     </div>
 
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
   <script>
@@ -1593,16 +1592,44 @@
         customY: -1
       };
 
-      // Load saved preferences safely
+      // Load and sanitize saved preferences safely
+      const NUMBER_LIMITS = {
+        speed: [10, 150],
+        fontSize: [14, 96],
+        boxHeight: [15, 85],
+        boxWidth: [40, 100],
+        lBoxHeight: [15, 85],
+        lBoxWidth: [40, 100],
+        opacity: [0, 100]
+      };
+      const ENUM_LIMITS = {
+        countdown: [0, 3, 5],
+        resolution: [0, 480, 720, 1080, 1440, 2160],
+        frontResolution: [0, 480, 720, 1080, 1440, 2160],
+        frame: ['off', '9-16', '16-9', '1-1'],
+        align: ['center', 'left'],
+        facingMode: ['user', 'environment'],
+        posMode: ['top', 'middle', 'bottom', 'custom']
+      };
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          Object.keys(state).forEach((k) => {
-            if (typeof parsed[k] === typeof state[k]) {
-              state[k] = parsed[k];
-            }
-          });
+          if (parsed && typeof parsed === 'object') {
+            Object.keys(state).forEach((k) => {
+              const v = parsed[k];
+              if (typeof v !== typeof state[k]) return;
+              if (typeof v === 'number' && !Number.isFinite(v)) return;
+              if (NUMBER_LIMITS[k]) {
+                const [min, max] = NUMBER_LIMITS[k];
+                state[k] = Math.min(max, Math.max(min, Math.round(v)));
+              } else if (ENUM_LIMITS[k]) {
+                if (ENUM_LIMITS[k].includes(v)) state[k] = v;
+              } else {
+                state[k] = v;
+              }
+            });
+          }
         }
       } catch (e) {}
 
@@ -1698,17 +1725,19 @@
       let stream = null;
       let cameraBusy = false;
       const fitButtons = document.querySelectorAll('#fitChips .chip');
-      let mediaRecorder = null;
       let recordingSession = null;
       let recoveryNeeded = false;
       let recoveryTimer = null;
+      let recoveryFollowupTimer = null;
       const lastRecordingBtn = document.getElementById('lastRecordingBtn');
       let recordedBlob = null;
       let recordedFile = null;
       let recordedUrl = null;
       let isRecording = false;
       let isCountingDown = false;
-      let countdownTimer = null;
+      let countdownInterval = null;
+      let goDelayTimer = null;
+      let playGoTimer = null;
       let recStartTime = 0;
       let recTimerInterval = null;
       let wakeLock = null;
@@ -2178,8 +2207,12 @@
           height = Math.round(ch * scale);
           paint();
         }
-        function resize() {
+        function resize(immediate = false) {
           clearTimeout(resizeTimer);
+          if (immediate) {
+            resizeNow();
+            return;
+          }
           // Avoid allocating a new GPU bitmap for every intermediate rotation size.
           cameraCanvas.classList.remove('visible');
           resizeTimer = setTimeout(resizeNow, 160);
@@ -2214,6 +2247,10 @@
       }
 
       function stopCameraStream() {
+        clearTimeout(recoveryTimer);
+        clearTimeout(recoveryFollowupTimer);
+        recoveryTimer = null;
+        recoveryFollowupTimer = null;
         cancelPreview?.();
         cancelPreview = null;
         activeMode = null;
@@ -2529,7 +2566,6 @@
         if (recordingSession !== session) return;
         clearTimeout(session.watchdog);
         recordingSession = null;
-        mediaRecorder = null;
         session.recorder.ondataavailable = session.recorder.onstop = session.recorder.onerror = null;
         finishing = false;
         resetRecordingUI();
@@ -2549,7 +2585,11 @@
           clearPreviousRecording();
           recordedBlob = blob;
           recordedUrl = url;
-          try { recordedFile = new File([blob], filename, { type: finalType }); } catch { recordedFile = null; }
+          if (typeof navigator.share === 'function') {
+            try { recordedFile = new File([blob], filename, { type: finalType }); } catch { recordedFile = null; }
+          } else {
+            recordedFile = null;
+          }
           downloadLink.href = url;
           downloadLink.download = filename;
           previewMeta.textContent = formatTime((session.endedAt - session.startedAt) / 1000) +
@@ -2598,11 +2638,18 @@
           try { recorder = new MediaRecorder(stream); }
           catch { showToast('Gagal memulakan perakam video'); return; }
         }
-        const session = { recorder, mimeType, chunks: [], startedAt: Date.now(), endedAt: 0, watchdog: null, interrupted: false };
-        mediaRecorder = recorder;
+        const MAX_RAM_WARN_BYTES = 150 * 1024 * 1024;
+        const session = { recorder, mimeType, chunks: [], bytes: 0, sizeWarned: false, startedAt: Date.now(), endedAt: 0, watchdog: null, interrupted: false };
         recordingSession = session;
         recorder.ondataavailable = ev => {
-          if (recordingSession === session && ev.data && ev.data.size > 0) session.chunks.push(ev.data);
+          if (recordingSession === session && ev.data && ev.data.size > 0) {
+            session.chunks.push(ev.data);
+            session.bytes += ev.data.size;
+            if (!session.sizeWarned && session.bytes >= MAX_RAM_WARN_BYTES) {
+              session.sizeWarned = true;
+              showToast('Saiz rakaman besar (' + formatBytes(session.bytes) + '). Hentikan segera untuk elak kehilangan data.');
+            }
+          }
         };
         recorder.onstop = () => {
           session.endedAt ||= Date.now();
@@ -2618,7 +2665,6 @@
           recorder.start(1000);
         } catch {
           recordingSession = null;
-          mediaRecorder = null;
           recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
           showToast('Gagal memulakan rakaman');
           return;
@@ -2629,7 +2675,7 @@
         recordingFrame.classList.add('visible');
         statusDot.className = 'status-dot rec';
         statusText.textContent = '00:00';
-        refreshPreview?.();
+        refreshPreview?.(true);
         requestWakeLock();
         if (recTimerInterval) clearInterval(recTimerInterval);
         recTimerInterval = setInterval(() => {
@@ -2666,10 +2712,14 @@
           try { stopCameraStream(); } finally { finishSession(session, true); }
         }, 10000);
         try {
-          if (session.recorder.state !== 'inactive') session.recorder.stop();
+          if (session.recorder.state === 'inactive') {
+            finishSession(session, true);
+            return;
+          }
+          session.recorder.stop();
         } catch {
           session.interrupted = true;
-          try { stopCameraStream(); } catch {}
+          finishSession(session, true);
         }
       }
 
@@ -2709,15 +2759,23 @@
       function playGo() {
         // Two quick rising notes, a bit louder, so it clearly says "recording now"
         playTone(1175, 130, 0.65, 'triangle');
-        setTimeout(() => playTone(1568, 200, 0.65, 'triangle'), 120);
+        clearTimeout(playGoTimer);
+        playGoTimer = setTimeout(() => {
+          playGoTimer = null;
+          playTone(1568, 200, 0.65, 'triangle');
+        }, 120);
       }
 
       function handleShutterClick() {
         if (previewBackdrop.classList.contains('open')) return;
         if (finishing) { showToast('Video sedang diproses…'); return; }
         if (isCountingDown) {
-          clearInterval(countdownTimer);
-          countdownTimer = null;
+          clearInterval(countdownInterval);
+          clearTimeout(goDelayTimer);
+          clearTimeout(playGoTimer);
+          countdownInterval = null;
+          goDelayTimer = null;
+          playGoTimer = null;
           isCountingDown = false;
           countdownOverlay.classList.remove('visible');
           return;
@@ -2755,15 +2813,16 @@
         countdownOverlay.classList.add('visible');
         playTick();
 
-        countdownTimer = setInterval(() => {
+        countdownInterval = setInterval(() => {
           remaining -= 1;
           if (remaining <= 0) {
-            clearInterval(countdownTimer);
+            clearInterval(countdownInterval);
+            countdownInterval = null;
             countdownOverlay.classList.remove('visible');
             playGo();
             // Start recording only after the "go" sound ends, so it is not picked up by the mic
-            countdownTimer = setTimeout(() => {
-              countdownTimer = null;
+            goDelayTimer = setTimeout(() => {
+              goDelayTimer = null;
               isCountingDown = false;
               beginRecording();
             }, state.countdownSound ? 380 : 0);
@@ -2997,6 +3056,17 @@
 
       // Desktop keyboard shortcuts
       document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (previewBackdrop.classList.contains('open')) {
+            e.preventDefault();
+            closePreview();
+          } else if (drawer.classList.contains('open')) {
+            e.preventDefault();
+            closeDrawer();
+          }
+          return;
+        }
+        if (previewBackdrop.classList.contains('open') || drawer.classList.contains('open')) return;
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'TEXTAREA' || tag === 'INPUT') return;
 
@@ -3029,13 +3099,16 @@
 
       function scheduleCameraRecovery() {
         clearTimeout(recoveryTimer);
+        clearTimeout(recoveryFollowupTimer);
+        recoveryFollowupTimer = null;
         recoveryTimer = setTimeout(async () => {
           if (document.hidden || cameraBusy || isRecording || finishing || isCountingDown || previewBackdrop.classList.contains('open')) return;
           if (recoveryNeeded) { recoveryNeeded = false; await startCamera(); return; }
           if (!stream || cameraReady()) return;
           const video = cameraVideo;
           if (video.paused) video.play().catch(() => {});
-          setTimeout(() => {
+          recoveryFollowupTimer = setTimeout(() => {
+            recoveryFollowupTimer = null;
             if (video === cameraVideo && stream && !cameraReady() && !cameraBusy && !isRecording && !isCountingDown && !finishing && !document.hidden && !previewBackdrop.classList.contains('open')) startCamera();
           }, 1400);
         }, 450);
