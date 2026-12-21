@@ -345,21 +345,6 @@
       overflow: hidden;
     }
 
-    .eyeline-bar {
-      position: absolute;
-      top: 30%;
-      left: 0;
-      right: 0;
-      height: 1.6em;
-      transform: translateY(-50%);
-      border-top: 1px solid rgba(239, 68, 68, 0.38);
-      border-bottom: 1px solid rgba(239, 68, 68, 0.38);
-      background: rgba(239, 68, 68, 0.06);
-      pointer-events: none;
-      z-index: 2;
-      font-size: var(--script-size, 28px);
-    }
-
     .prompter-viewport {
       position: relative;
       width: 100%;
@@ -1283,7 +1268,6 @@
       </div>
       <div class="prompter-body">
         <div class="prompter-fade-top"></div>
-        <div id="eyelineBar" class="eyeline-bar"></div>
         <div id="prompterViewport" class="prompter-viewport" title="Ketik untuk mula atau jeda skrol">
           <div id="prompterTrack" class="prompter-track"></div>
         </div>
@@ -1545,7 +1529,7 @@
       const DEFAULT_SCRIPT =
         'Assalamualaikum dan hai semua!\n\n' +
         'Hari ini kita rekod terus dari pelayar web tanpa perlu pasang apa-apa aplikasi tambahan.\n\n' +
-        'Letak pandangan mata betul-betul pada garisan merah di bawah kamera supaya nampak natural macam bercakap dengan penonton.\n\n' +
+        'Letak pandangan mata betul-betul berhampiran kamera supaya nampak natural macam bercakap dengan penonton.\n\n' +
         'Bila dah siap rakam, tekan butang berhenti dan terus simpan video ke galeri telefon anda.';
 
       const state = {
@@ -1652,7 +1636,6 @@
       const resetPosBtn = document.getElementById('resetPosBtn');
       const prompterViewport = document.getElementById('prompterViewport');
       const prompterTrack = document.getElementById('prompterTrack');
-      const eyelineBar = document.getElementById('eyelineBar');
 
       const countdownOverlay = document.getElementById('countdownOverlay');
       const countdownNum = document.getElementById('countdownNum');
@@ -1872,7 +1855,6 @@
 
         // Font & prompter style
         prompterTrack.style.setProperty('--script-size', state.fontSize + 'px');
-        eyelineBar.style.setProperty('--script-size', state.fontSize + 'px');
         fontSizeSlider.value = state.fontSize;
         fontSizeVal.textContent = state.fontSize + ' px';
 
@@ -2073,7 +2055,6 @@
         const ratio = prompterViewport.scrollTop / maxBefore;
         state.fontSize = next;
         prompterTrack.style.setProperty('--script-size', next + 'px');
-        eyelineBar.style.setProperty('--script-size', next + 'px');
         fontSizeSlider.value = next;
         fontSizeVal.textContent = next + ' px';
         const maxAfter = Math.max(0, prompterViewport.scrollHeight - prompterViewport.clientHeight);
