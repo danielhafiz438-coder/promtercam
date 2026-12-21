@@ -1,0 +1,24 @@
+# PrompterCam
+
+Aplikasi web teleprompter & perakam video satu fail (PWA) — baca skrip dan rakam terus daripada kamera peranti tanpa backend.
+
+## Ciri Utama
+- Pratonton kamera dengan teleprompter boleh seret & ubah saiz (portrait & landscape)
+- Kira detik dengan bunyi alert, auto-skrol, dan meter paras mikrofon
+- Simpan/kongsi video terus ke Photos atau muat turun (`mp4`/`webm`)
+- Sokongan PWA & mod luar talian (`sw.js` hanya cache fail shell awam)
+
+## Kekunci Pintas (Desktop)
+- `Space` — Mula / jeda skrol
+- `R` — Mula / henti rakaman
+- `ArrowUp` / `ArrowDown` — Lajukan / perlahankan skrol
+- `+` / `-` — Besarkan / kecilkan tulisan
+- `Escape` — Tutup panel skrip/tetapan atau pratonton rakaman
+
+## Had Diketahui
+- Rakaman disimpan dalam RAM pelayar sehingga selesai; amaran dipaparkan apabila saiz mencecah ~150 MB.
+- Untuk rakaman panjang dalam 4K pada iPhone/iOS Safari, pertimbangkan resolusi 1080p atau bahagikan kepada beberapa klip.
+
+## Penyumbang
+- [@danielhafiz438-coder](https://github.com/danielhafiz438-coder) — Pencipta & penyelenggara
+- Antigravity — Audit kod & pembaikan kestabilan (`fix/audit-findings`)
