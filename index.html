@@ -419,23 +419,6 @@
       background: linear-gradient(to top, rgba(10, 11, 13, var(--prompter-fade-alpha, 0.65)), rgba(10, 11, 13, 0));
     }
 
-    .prompter-hint {
-      position: absolute;
-      bottom: 8px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 4;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: rgba(10, 11, 13, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.72);
-      pointer-events: none;
-      white-space: nowrap;
-      transition: opacity 0.2s ease;
-    }
-
     /* Mic level meter */
     .mic-meter {
       display: inline-flex;
@@ -1305,7 +1288,6 @@
           <div id="prompterTrack" class="prompter-track"></div>
         </div>
         <div class="prompter-fade-bottom"></div>
-        <div class="prompter-hint" id="prompterHint">Ketik skrip untuk mula/jeda</div>
       </div>
       <div id="resizeHandle" class="resize-handle" title="Seret untuk besar/kecilkan kotak skrip" aria-label="Besar atau kecilkan kotak skrip">
         <svg viewBox="0 0 24 24"><line x1="22" y1="8" x2="8" y2="22"/><line x1="22" y1="15" x2="15" y2="22"/></svg>
@@ -1671,7 +1653,6 @@
       const prompterViewport = document.getElementById('prompterViewport');
       const prompterTrack = document.getElementById('prompterTrack');
       const eyelineBar = document.getElementById('eyelineBar');
-      const prompterHint = document.getElementById('prompterHint');
 
       const countdownOverlay = document.getElementById('countdownOverlay');
       const countdownNum = document.getElementById('countdownNum');
@@ -2470,7 +2451,6 @@
         playScrollIcon.innerHTML = isScrolling
           ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
           : '<polygon points="6 4 20 12 6 20 6 4"/>';
-        prompterHint.style.opacity = isScrolling ? '0' : '1';
       }
 
       function scrollLoop(ts) {
