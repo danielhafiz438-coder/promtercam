@@ -16,6 +16,7 @@ Aplikasi web teleprompter & perakam video satu fail (PWA) — baca skrip dan rak
 - `Escape` — Tutup panel skrip/tetapan atau pratonton rakaman
 
 ## Had Diketahui
+- Bitrate video dihadkan maksimum 20 Mbps (4K: 20 Mbps, 1440p: 16 Mbps, 1080p: 10 Mbps, 720p: 5 Mbps, 480p: 2.5 Mbps).
 - Rakaman disimpan dalam RAM pelayar sehingga selesai; amaran dipaparkan apabila saiz mencecah ~150 MB.
 - Untuk rakaman panjang dalam 4K pada iPhone/iOS Safari, pertimbangkan resolusi 1080p atau bahagikan kepada beberapa klip.
 

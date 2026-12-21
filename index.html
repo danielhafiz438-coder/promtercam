@@ -1973,6 +1973,7 @@
         meterLast = 0;
         micSource = null;
         micAnalyser = null;
+        micData = null;
         audioCtx = null;
         micBars.forEach((b) => {
           b.style.transform = 'scaleY(0.12)';
@@ -2145,7 +2146,7 @@
       function recorderBitrate() {
         const st = trackInfo(currentTrack());
         const lo = Math.min(st.width || cameraVideo.videoWidth, st.height || cameraVideo.videoHeight);
-        return lo >= 2000 ? 35000000 : lo >= 1400 ? 16000000 : lo >= 1000 ? 8000000 : lo >= 700 ? 5000000 : 2500000;
+        return lo >= 2000 ? 20000000 : lo >= 1400 ? 16000000 : lo >= 1000 ? 10000000 : lo >= 700 ? 5000000 : 2500000;
       }
 
       function applyCameraMirror() {
@@ -2240,6 +2241,8 @@
           clearTimeout(resizeTimer);
           cancelAnimationFrame(id);
           cameraCanvas.classList.remove('visible');
+          cameraCanvas.width = 0;
+          cameraCanvas.height = 0;
         };
         resizeNow();
         last = performance.now();
@@ -2255,6 +2258,10 @@
         cancelPreview = null;
         activeMode = null;
         teardownMicMeter();
+        if (sfxCtx) {
+          try { if (sfxCtx.state !== 'closed') sfxCtx.close().catch(() => {}); } catch (e) {}
+          sfxCtx = null;
+        }
         releaseWakeLock();
         const old = stream;
         stream = null;
@@ -2550,6 +2557,7 @@
         }
         recordedBlob = null;
         recordedFile = null;
+        downloadLink.href = '#';
         previewVideo.pause();
         previewVideo.removeAttribute('src');
         previewVideo.load();
@@ -2581,6 +2589,7 @@
           const ext = finalType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
           const filename = 'promptercam-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.' + ext;
           const blob = new Blob(session.chunks, { type: finalType });
+          session.chunks.length = 0;
           const url = URL.createObjectURL(blob);
           clearPreviousRecording();
           recordedBlob = blob;
@@ -3274,6 +3283,12 @@
       window.visualViewport?.addEventListener('resize', onLayoutChange);
       if (landscapeMQ.addEventListener) landscapeMQ.addEventListener('change', onLayoutChange);
       else if (landscapeMQ.addListener) landscapeMQ.addListener(onLayoutChange);
+
+      window.addEventListener('pagehide', (e) => {
+        if (e.persisted) return;
+        clearPreviousRecording();
+        stopCameraStream();
+      });
 
       // Init
       applyUIState();
