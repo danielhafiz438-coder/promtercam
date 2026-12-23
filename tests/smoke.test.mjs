@@ -31,6 +31,12 @@ test('security meta headers present and no unsafe sinks or external URLs', () =>
   assert.equal((html.match(/innerHTML/g) || []).length, 2);
 });
 
+test('speed slider allows slow scroll down to 1', () => {
+  assert.match(html, /id="quickSpeedSlider"[^>]*min="1" max="150"/);
+  assert.match(html, /speed: \[1, 150\]/);
+  assert.match(html, /Math\.max\(1, state\.speed - 5\)/);
+});
+
 test('bitrate capped at 20 Mbps and dead code removed', () => {
   assert.equal(html.includes('35000000'), false);
   assert.match(html, /lo >= 2000 \? 20000000/);

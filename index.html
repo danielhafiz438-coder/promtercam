@@ -1287,7 +1287,7 @@
     <div class="bottom-dock">
       <div class="quick-speed">
         <span>Kelajuan</span>
-        <input id="quickSpeedSlider" type="range" min="10" max="150" value="48" aria-label="Kelajuan skrol" />
+        <input id="quickSpeedSlider" type="range" min="1" max="150" value="48" aria-label="Kelajuan skrol" />
         <span id="quickSpeedValue">48</span>
       </div>
 
@@ -1563,7 +1563,7 @@
 
       // Load and sanitize saved preferences safely
       const NUMBER_LIMITS = {
-        speed: [10, 150],
+        speed: [1, 150],
         fontSize: [14, 96],
         boxHeight: [10, 88],
         boxWidth: [15, 100],
@@ -3081,7 +3081,7 @@
           setFontSize(state.fontSize - 2);
         } else if (e.key === 'ArrowDown') {
           e.preventDefault();
-          state.speed = Math.max(10, state.speed - 5);
+          state.speed = Math.max(1, state.speed - 5);
           quickSpeedSlider.value = state.speed;
           quickSpeedValue.textContent = state.speed;
           persistState();
