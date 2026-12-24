@@ -37,13 +37,20 @@ test('speed slider allows slow scroll down to 1', () => {
   assert.match(html, /Math\.max\(1, state\.speed - 5\)/);
 });
 
+test('English locale and core controls are labeled in English', () => {
+  assert.match(html, /<html lang="en">/);
+  assert.equal(manifest.lang, 'en');
+  assert.match(html, /<title>PrompterCam — Teleprompter & Video Recorder<\/title>/);
+  assert.match(html, /id="shutterBtn"[^>]*aria-label="Start or stop recording"/);
+  assert.match(html, /id="openScriptBtn"[^>]*aria-label="Script and settings"/);
+});
+
 test('bitrate capped at 20 Mbps and dead code removed', () => {
   assert.equal(html.includes('35000000'), false);
   assert.match(html, /lo >= 2000 \? 20000000/);
   assert.equal(html.includes('mediaRecorder'), false);
   assert.equal(html.includes('countdownTimer'), false);
   assert.equal(html.includes('--accent-hover'), false);
-  assert.equal(html.includes('anggaran '), false);
 });
 
 test('service worker assets and PNG icons are valid', () => {

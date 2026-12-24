@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="referrer" content="no-referrer" />
@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="PrompterCam" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>PrompterCam — Teleprompter & Rakam Video Web</title>
+  <title>PrompterCam — Teleprompter & Video Recorder</title>
   <style>
     :root {
       --bg: #0a0b0d;
@@ -1221,29 +1221,29 @@
     <div id="recordingFrame" class="recording-frame" aria-hidden="true"></div>
 
     <div id="cameraFallback" class="camera-fallback">
-      <p id="fallbackMsg">Kamera belum diaktifkan atau akses ditolak. Teleprompter tetap boleh diuji di sini.</p>
-      <button id="retryCameraBtn" class="btn btn-primary" type="button">Aktifkan Kamera</button>
+      <p id="fallbackMsg">The camera is off or permission was denied. You can still test the teleprompter here.</p>
+      <button id="retryCameraBtn" class="btn btn-primary" type="button">Turn on camera</button>
     </div>
 
     <!-- Top bar -->
     <div class="top-bar">
       <div class="status-pill" id="statusPill">
         <span class="status-dot" id="statusDot"></span>
-        <span id="statusText">Memuat…</span>
+        <span id="statusText">Loading…</span>
       </div>
 
-      <div id="micMeter" class="mic-meter" title="Paras bunyi mikrofon" aria-hidden="true">
+      <div id="micMeter" class="mic-meter" title="Microphone level" aria-hidden="true">
         <span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span><span class="mic-bar"></span>
       </div>
 
       <div class="top-actions">
-        <button id="togglePrompterBtn" class="icon-btn active" type="button" title="Tunjuk atau sorok skrip" aria-label="Tunjuk atau sorok skrip">
+        <button id="togglePrompterBtn" class="icon-btn active" type="button" title="Show or hide script" aria-label="Show or hide script">
           <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         </button>
-        <button id="toggleMicBtn" class="icon-btn active" type="button" title="Mikrofon" aria-label="Mikrofon">
+        <button id="toggleMicBtn" class="icon-btn active" type="button" title="Microphone" aria-label="Microphone">
           <svg id="micIcon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
         </button>
-        <button id="flipCameraBtn" class="icon-btn" type="button" title="Tukar kamera depan atau belakang" aria-label="Tukar kamera">
+        <button id="flipCameraBtn" class="icon-btn" type="button" title="Switch between front and rear camera" aria-label="Switch camera">
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
         </button>
       </div>
@@ -1251,29 +1251,29 @@
 
     <!-- Teleprompter overlay -->
     <div id="prompterShell" class="prompter-shell">
-      <div id="prompterDragBar" class="prompter-drag-bar" title="Seret untuk alih kedudukan teleprompter" aria-label="Seret untuk alih kedudukan">
+      <div id="prompterDragBar" class="prompter-drag-bar" title="Drag to reposition the teleprompter" aria-label="Drag to reposition the teleprompter">
         <div class="shell-tools">
-          <button id="fontDownBtn" class="shell-tool" type="button" title="Kecilkan tulisan" aria-label="Kecilkan tulisan">A&minus;</button>
-          <button id="fontUpBtn" class="shell-tool" type="button" title="Besarkan tulisan" aria-label="Besarkan tulisan">A+</button>
+          <button id="fontDownBtn" class="shell-tool" type="button" title="Decrease font size" aria-label="Decrease font size">A&minus;</button>
+          <button id="fontUpBtn" class="shell-tool" type="button" title="Increase font size" aria-label="Increase font size">A+</button>
         </div>
         <span class="drag-grip"></span>
-        <button id="resetPosBtn" class="prompter-reset-pos" type="button" title="Kembali ke posisi asal" aria-label="Kembali ke posisi asal">
+        <button id="resetPosBtn" class="prompter-reset-pos" type="button" title="Reset position" aria-label="Reset position">
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         </button>
       </div>
-      <div class="quick-opacity" title="Laraskan kegelapan latar skrip">
-        <label for="quickOpacitySlider">Latar</label>
-        <input id="quickOpacitySlider" type="range" min="0" max="100" value="58" aria-label="Kegelapan latar skrip" />
+      <div class="quick-opacity" title="Adjust script background opacity">
+        <label for="quickOpacitySlider">Background</label>
+        <input id="quickOpacitySlider" type="range" min="0" max="100" value="58" aria-label="Script background opacity" />
         <output id="quickOpacityVal" for="quickOpacitySlider">58%</output>
       </div>
       <div class="prompter-body">
         <div class="prompter-fade-top"></div>
-        <div id="prompterViewport" class="prompter-viewport" title="Ketik untuk mula atau jeda skrol">
+        <div id="prompterViewport" class="prompter-viewport" title="Tap or click to start or pause scrolling">
           <div id="prompterTrack" class="prompter-track"></div>
         </div>
         <div class="prompter-fade-bottom"></div>
       </div>
-      <div id="resizeHandle" class="resize-handle" title="Seret untuk besar/kecilkan kotak skrip" aria-label="Besar atau kecilkan kotak skrip">
+      <div id="resizeHandle" class="resize-handle" title="Drag to resize the script box" aria-label="Resize script box">
         <svg viewBox="0 0 24 24"><line x1="22" y1="8" x2="8" y2="22"/><line x1="22" y1="15" x2="15" y2="22"/></svg>
       </div>
     </div>
@@ -1286,71 +1286,71 @@
     <!-- Bottom dock -->
     <div class="bottom-dock">
       <div class="quick-speed">
-        <span>Kelajuan</span>
-        <input id="quickSpeedSlider" type="range" min="1" max="150" value="48" aria-label="Kelajuan skrol" />
+        <span>Speed</span>
+        <input id="quickSpeedSlider" type="range" min="1" max="150" value="48" aria-label="Scroll speed" />
         <span id="quickSpeedValue">48</span>
       </div>
 
       <div class="controls-row">
         <div class="ctrl-col">
-          <button id="openScriptBtn" class="ctrl-btn" type="button" aria-label="Skrip dan tetapan">
+          <button id="openScriptBtn" class="ctrl-btn" type="button" aria-label="Script and settings">
             <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
-          <span class="ctrl-label">Skrip</span>
+          <span class="ctrl-label">Script</span>
         </div>
 
         <div class="ctrl-col">
-          <button id="resetScrollBtn" class="ctrl-btn" type="button" aria-label="Mula dari atas">
+          <button id="resetScrollBtn" class="ctrl-btn" type="button" aria-label="Scroll to top">
             <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           </button>
-          <span class="ctrl-label">Ulang</span>
+          <span class="ctrl-label">Reset</span>
         </div>
 
-        <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Mula atau henti rakaman">
+        <button id="shutterBtn" class="shutter-btn" type="button" aria-label="Start or stop recording">
           <span class="shutter-inner"></span>
         </button>
 
         <div class="ctrl-col">
-          <button id="playScrollBtn" class="ctrl-btn" type="button" aria-label="Mula atau jeda skrol">
+          <button id="playScrollBtn" class="ctrl-btn" type="button" aria-label="Start or pause scrolling">
             <svg id="playScrollIcon" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
           </button>
-          <span class="ctrl-label" id="playScrollLabel">Skrol</span>
+          <span class="ctrl-label" id="playScrollLabel">Scroll</span>
         </div>
 
         <div class="ctrl-col">
-          <button id="openSettingsBtn" class="ctrl-btn" type="button" aria-label="Tetapan kamera dan paparan">
+          <button id="openSettingsBtn" class="ctrl-btn" type="button" aria-label="Camera and display settings">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
           </button>
-          <span class="ctrl-label">Tetapan</span>
+          <span class="ctrl-label">Settings</span>
         </div>
       </div>
     </div>
 
     <!-- Script & Settings Drawer -->
     <div id="drawerBackdrop" class="drawer-backdrop"></div>
-    <div id="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Editor Skrip dan Tetapan">
+    <div id="drawer" class="drawer" role="dialog" aria-modal="true" aria-label="Script and settings editor">
       <div class="drawer-handle"></div>
       <div class="drawer-header">
         <div class="tab-group">
-          <button class="tab-btn active" data-tab="script" type="button">Skrip</button>
-          <button class="tab-btn" data-tab="settings" type="button">Tetapan</button>
+          <button class="tab-btn active" data-tab="script" type="button">Script</button>
+          <button class="tab-btn" data-tab="settings" type="button">Settings</button>
         </div>
-        <button id="closeDrawerBtn" class="btn" type="button" style="min-height: 36px; padding: 6px 14px;">Selesai</button>
+        <button id="closeDrawerBtn" class="btn" type="button" style="min-height: 36px; padding: 6px 14px;">Done</button>
       </div>
 
       <div class="drawer-body">
         <div id="tab-script" class="tab-panel active">
-          <textarea id="scriptInput" placeholder="Tampal atau taip skrip anda di sini..."></textarea>
+          <textarea id="scriptInput" placeholder="Paste or type your script here…"></textarea>
           <div class="meta-row">
-            <span id="scriptStats">0 patah perkataan</span>
-            <button id="clearScriptBtn" class="chip" type="button">Kosongkan</button>
+            <span id="scriptStats">0 words</span>
+            <button id="clearScriptBtn" class="chip" type="button">Clear</button>
           </div>
         </div>
 
         <div id="tab-settings" class="tab-panel">
           <div class="setting-item">
             <div class="setting-top">
-              <span>Saiz Fon</span>
+              <span>Font size</span>
               <span id="fontSizeVal">28 px</span>
             </div>
             <input id="fontSizeSlider" type="range" min="14" max="96" value="28" />
@@ -1358,7 +1358,7 @@
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Tinggi Kotak Skrip</span>
+              <span>Script box height</span>
               <span id="boxHeightVal">36%</span>
             </div>
             <input id="boxHeightSlider" type="range" min="10" max="88" value="36" />
@@ -1366,7 +1366,7 @@
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Lebar Kotak Skrip</span>
+              <span>Script box width</span>
               <span id="boxWidthVal">92%</span>
             </div>
             <input id="boxWidthSlider" type="range" min="15" max="100" value="92" />
@@ -1374,61 +1374,61 @@
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Kegelapan Latar Skrip</span>
+              <span>Script background opacity</span>
               <span id="opacityVal">58%</span>
             </div>
-            <input id="opacitySlider" type="range" min="0" max="100" value="58" aria-label="Kegelapan latar skrip" />
+            <input id="opacitySlider" type="range" min="0" max="100" value="58" aria-label="Script background opacity" />
           </div>
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Resolusi Video</span>
+              <span>Video resolution</span>
               <span id="resVal">-</span>
             </div>
             <div class="chip-row" id="resChips"></div>
-            <div class="res-info" id="resInfo">Kamera belum aktif.</div>
+            <div class="res-info" id="resInfo">Camera is off.</div>
           </div>
 
           <div class="setting-item">
-            <div class="setting-top">Paparan kamera</div>
+            <div class="setting-top">Camera view</div>
             <div class="chip-row" id="fitChips">
-              <button class="chip" data-fit="contain" type="button">Bingkai asal</button>
-              <button class="chip" data-fit="cover" type="button">Penuh skrin</button>
+              <button class="chip" data-fit="contain" type="button">Original frame</button>
+              <button class="chip" data-fit="cover" type="button">Fill screen</button>
             </div>
-            <div class="res-info">Bingkai asal menunjukkan seluruh rakaman. Penuh skrin boleh memotong tepi pratonton sahaja.</div>
+            <div class="res-info">Original frame shows the full recording. Fill screen affects the preview only and may crop its edges.</div>
           </div>
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Kiraan Detik Sebelum Rakam</span>
+              <span>Countdown before recording</span>
               <span id="countdownVal">3s</span>
             </div>
             <div class="chip-row" id="countdownChips">
-              <button class="chip" data-countdown="0" type="button">Tiada</button>
-              <button class="chip active" data-countdown="3" type="button">3 saat</button>
-              <button class="chip" data-countdown="5" type="button">5 saat</button>
+              <button class="chip" data-countdown="0" type="button">Off</button>
+              <button class="chip active" data-countdown="3" type="button">3 seconds</button>
+              <button class="chip" data-countdown="5" type="button">5 seconds</button>
             </div>
           </div>
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Kedudukan Teleprompter</span>
-              <span id="posVal">Atas</span>
+              <span>Teleprompter position</span>
+              <span id="posVal">Top</span>
             </div>
             <div class="chip-row" id="posChips">
-              <button class="chip active" data-pos="top" type="button">Atas</button>
-              <button class="chip" data-pos="middle" type="button">Tengah</button>
-              <button class="chip" data-pos="bottom" type="button">Bawah</button>
+              <button class="chip active" data-pos="top" type="button">Top</button>
+              <button class="chip" data-pos="middle" type="button">Middle</button>
+              <button class="chip" data-pos="bottom" type="button">Bottom</button>
             </div>
           </div>
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Panduan Bingkai</span>
-              <span id="frameVal">Tiada</span>
+              <span>Frame guide</span>
+              <span id="frameVal">Off</span>
             </div>
             <div class="chip-row" id="frameChips">
-              <button class="chip active" data-frame="off" type="button">Tiada</button>
+              <button class="chip active" data-frame="off" type="button">Off</button>
               <button class="chip" data-frame="9-16" type="button">9:16</button>
               <button class="chip" data-frame="16-9" type="button">16:9</button>
               <button class="chip" data-frame="1-1" type="button">1:1</button>
@@ -1437,16 +1437,16 @@
 
           <div class="setting-item">
             <div class="setting-top">
-              <span>Jajaran Teks</span>
+              <span>Text alignment</span>
             </div>
             <div class="chip-row" id="alignChips">
-              <button class="chip active" data-align="center" type="button">Tengah</button>
-              <button class="chip" data-align="left" type="button">Kiri</button>
+              <button class="chip active" data-align="center" type="button">Center</button>
+              <button class="chip" data-align="left" type="button">Left</button>
             </div>
           </div>
 
           <div class="toggle-row">
-            <span>Bunyi alert kiraan detik</span>
+            <span>Countdown alert sound</span>
             <label class="switch">
               <input id="countdownSoundToggle" type="checkbox" checked />
               <span class="slider-switch"></span>
@@ -1454,7 +1454,7 @@
           </div>
 
           <div class="toggle-row">
-            <span>Auto-skrol bila mula rakam</span>
+            <span>Auto-scroll when recording starts</span>
             <label class="switch">
               <input id="autoScrollToggle" type="checkbox" checked />
               <span class="slider-switch"></span>
@@ -1462,7 +1462,7 @@
           </div>
 
           <div class="toggle-row">
-            <span>Cermin paparan kamera depan</span>
+            <span>Mirror front camera preview</span>
             <label class="switch">
               <input id="mirrorCamToggle" type="checkbox" checked />
               <span class="slider-switch"></span>
@@ -1470,34 +1470,34 @@
           </div>
 
           <div class="toggle-row">
-            <span>Cermin teks (untuk kaca prompter)</span>
+            <span>Mirror text (for prompter glass)</span>
             <label class="switch">
               <input id="mirrorTextToggle" type="checkbox" />
               <span class="slider-switch"></span>
             </label>
           </div>
-          <div class="res-info" id="micStatus" role="status">Mikrofon belum tersedia.</div>
-          <button id="retryMicBtn" class="btn" type="button">Aktifkan semula mikrofon</button>
-          <button id="lastRecordingBtn" class="btn" type="button" hidden>Rakaman terakhir — simpan atau kongsi</button>
+          <div class="res-info" id="micStatus" role="status">Microphone is not available yet.</div>
+          <button id="retryMicBtn" class="btn" type="button">Retry microphone</button>
+          <button id="lastRecordingBtn" class="btn" type="button" hidden>Last recording — save or share</button>
           <div id="installPanel">
-            <button class="btn" id="installApp" type="button" hidden>Pasang PrompterCam</button>
+            <button class="btn" id="installApp" type="button" hidden>Install PrompterCam</button>
             <details id="installNote">
-              <summary>Pasang PrompterCam</summary>
-              <p class="res-info">iPhone atau iPad — Buka dalam Safari, tekan Kongsi → Tambah ke Skrin Utama. Aktifkan Buka sebagai App Web dan tekan Tambah.</p>
-              <p class="res-info">Android — Buka menu Chrome dan pilih Pasang apl atau Tambah pada skrin utama.</p>
+              <summary>Install PrompterCam</summary>
+              <p class="res-info">iPhone or iPad: open in Safari, tap Share → Add to Home Screen, turn on Open as Web App, then tap Add.</p>
+              <p class="res-info">Android: open the Chrome menu and select Install app or Add to Home screen.</p>
             </details>
           </div>
-          <div id="offlineStatus" class="res-info" role="status">Menyediakan mod luar talian…</div>
+          <div id="offlineStatus" class="res-info" role="status">Setting up offline mode…</div>
         </div>
       </div>
     </div>
 
     <!-- Preview & Save Modal -->
-    <div id="previewBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Pratonton Rakaman">
+    <div id="previewBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Recording preview">
       <div class="modal">
         <div class="modal-header">
-          <h2>Rakaman Siap</h2>
-          <button id="closePreviewBtn" class="icon-btn" type="button" style="width: 34px; height: 34px;" aria-label="Tutup">
+          <h2>Recording ready</h2>
+          <button id="closePreviewBtn" class="icon-btn" type="button" style="width: 34px; height: 34px;" aria-label="Close">
             <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1509,13 +1509,13 @@
         </div>
 
         <div class="save-actions">
-          <button id="shareSaveBtn" class="btn btn-primary" type="button">Kongsi / Simpan ke Photos</button>
-          <a id="downloadLink" class="btn" href="#" download="promptercam.mp4">Muat Turun ke Telefon</a>
-          <button id="retakeBtn" class="btn" type="button">Rakam Semula</button>
+          <button id="shareSaveBtn" class="btn btn-primary" type="button">Share / Save to Photos</button>
+          <a id="downloadLink" class="btn" href="#" download="promptercam.mp4">Download</a>
+          <button id="retakeBtn" class="btn" type="button">Record again</button>
         </div>
 
         <p class="save-note">
-          Di iPhone, pilih <strong>Save Video</strong> atau <strong>Save to Files</strong> dalam menu Kongsi. Jika menu Kongsi tidak tersedia, gunakan Muat Turun. Simpan sebelum menutup app atau memulakan rakaman baharu.
+          On iPhone, choose <strong>Save Video</strong> or <strong>Save to Files</strong> in the Share menu. If the Share menu is unavailable, use Download. Save before closing the app or starting a new recording.
         </p>
       </div>
     </div>
@@ -1527,10 +1527,10 @@
     (function () {
       const STORAGE_KEY = 'promptercam_state_v1';
       const DEFAULT_SCRIPT =
-        'Assalamualaikum dan hai semua!\n\n' +
-        'Hari ini kita rekod terus dari pelayar web tanpa perlu pasang apa-apa aplikasi tambahan.\n\n' +
-        'Letak pandangan mata betul-betul berhampiran kamera supaya nampak natural macam bercakap dengan penonton.\n\n' +
-        'Bila dah siap rakam, tekan butang berhenti dan terus simpan video ke galeri telefon anda.';
+        'Hello, and welcome!\n\n' +
+        "Today we're recording directly in the browser, with no extra apps to install.\n\n" +
+        "Keep your gaze close to the camera so you look natural, as if you're speaking directly to your audience.\n\n" +
+        "When you're done, press Stop and save the video to your phone's gallery.";
 
       const state = {
         script: DEFAULT_SCRIPT,
@@ -1775,7 +1775,7 @@
       function updateScriptStats() {
         const trimmed = state.script.trim();
         const words = trimmed ? trimmed.split(/\s+/).length : 0;
-        scriptStats.textContent = words + ' patah perkataan';
+        scriptStats.textContent = words + (words === 1 ? ' word' : ' words');
       }
 
       function clampPosition(leftPx, topPx) {
@@ -1802,7 +1802,7 @@
           prompterShell.style.bottom = 'auto';
           prompterShell.style.transform = 'none';
           resetPosBtn.classList.add('visible');
-          posVal.textContent = 'Bebas';
+          posVal.textContent = 'Custom';
         } else {
           prompterShell.style.left = isLand() ? 'calc((100% - ' + DOCK_W + 'px) / 2)' : '50%';
           prompterShell.style.transform = 'translateX(-50%)';
@@ -1812,16 +1812,16 @@
             const topPx = Math.max(58, (window.innerHeight - h) / 2 - 28);
             prompterShell.style.top = topPx + 'px';
             resetPosBtn.classList.add('visible');
-            posVal.textContent = 'Tengah';
+            posVal.textContent = 'Middle';
           } else if (state.posMode === 'bottom') {
             prompterShell.style.top = 'auto';
             prompterShell.style.bottom = isLand() ? 'calc(12px + var(--safe-bottom))' : 'calc(154px + var(--safe-bottom))';
             resetPosBtn.classList.add('visible');
-            posVal.textContent = 'Bawah';
+            posVal.textContent = 'Bottom';
           } else {
             prompterShell.style.top = 'calc(58px + var(--safe-top))';
             resetPosBtn.classList.remove('visible');
-            posVal.textContent = 'Atas';
+            posVal.textContent = 'Top';
           }
         }
         document.querySelectorAll('#posChips .chip').forEach((el) => {
@@ -1845,7 +1845,7 @@
 
       function applyUIState() {
         // Script text
-        prompterTrack.textContent = state.script.trim() || 'Tekan butang Skrip di bawah untuk masukkan teks anda.';
+        prompterTrack.textContent = state.script.trim() || 'Select Script to add your text.';
         scriptInput.value = state.script;
         updateScriptStats();
 
@@ -1879,11 +1879,11 @@
           frameBox.classList.add('active', 'ratio-' + state.frame);
           frameVal.textContent = state.frame.replace('-', ':');
         } else {
-          frameVal.textContent = 'Tiada';
+          frameVal.textContent = 'Off';
         }
 
         // Countdown label
-        countdownVal.textContent = state.countdown === 0 ? 'Tiada' : state.countdown + 's';
+        countdownVal.textContent = state.countdown === 0 ? 'Off' : state.countdown + 's';
 
         // Switches
         autoScrollToggle.checked = state.autoScrollOnRecord;
@@ -1998,17 +1998,18 @@
 
       function updateMicStatus() {
         const track = stream?.getAudioTracks().find(t => t.readyState === 'live');
-        let message = !state.micEnabled ? 'Mikrofon disenyapkan.' : micReady()
-          ? 'Trek mikrofon aktif — uji dengan bercakap dan semak meter.'
-          : track?.muted ? 'Mikrofon terganggu oleh sistem. Aktifkan semula jika perlu.'
-          : micError?.name === 'NotAllowedError' ? 'Akses mikrofon ditolak. Benarkan mikrofon dalam tetapan iPhone atau pelayar.'
-          : 'Mikrofon belum tersedia. Tekan Aktifkan semula mikrofon.';
+        let message = !state.micEnabled ? 'Microphone is muted.' : micReady()
+          ? 'Microphone is active. Speak to test the level meter.'
+          : track?.muted ? 'The system interrupted the microphone. Re-enable it if needed.'
+          : micError?.name === 'NotAllowedError' ? 'Microphone access was denied. Allow microphone access in your browser or system settings.'
+          : 'Microphone is not available yet. Choose Retry microphone.';
         micStatus.textContent = message;
         micMeter.title = message;
         micMeter.classList.toggle('off', !micReady());
-        toggleMicBtn.title = message;
+        const micLabel = state.micEnabled ? (micReady() ? 'Mute microphone' : 'Disable microphone') : 'Enable microphone';
+        toggleMicBtn.title = micLabel;
         toggleMicBtn.setAttribute('aria-pressed', String(state.micEnabled));
-        toggleMicBtn.setAttribute('aria-label', state.micEnabled ? (micReady() ? 'Senyapkan mikrofon' : 'Mikrofon tidak tersedia') : 'Aktifkan mikrofon');
+        toggleMicBtn.setAttribute('aria-label', micLabel);
       }
 
       function setupMicMeter() {
@@ -2061,13 +2062,13 @@
         prompterViewport.scrollTop = ratio * maxAfter;
         scrollFloat = prompterViewport.scrollTop;
         persistState();
-        if (!silent) showToast('Saiz tulisan ' + next + ' px');
+        if (!silent) showToast('Font size: ' + next + ' px');
       }
 
       // Camera settings are preferences. Report the actual track separately.
       const RES_CANDIDATES = [480, 720, 1080, 1440, 2160];
       const resKey = mode => mode === 'user' ? 'frontResolution' : 'resolution';
-      const lensName = mode => mode === 'user' ? 'Kamera depan' : 'Kamera belakang';
+      const lensName = mode => mode === 'user' ? 'Front camera' : 'Rear camera';
       const trackInfo = track => track?.getSettings?.() || {};
       const currentTrack = () => stream?.getVideoTracks()[0];
       let activeMode = null;
@@ -2086,7 +2087,7 @@
         const track = currentTrack();
         if (!track) {
           resVal.textContent = '-';
-          resInfo.textContent = cameraBusy ? 'Membuka kamera…' : 'Kamera belum aktif.';
+          resInfo.textContent = cameraBusy ? 'Opening camera…' : 'Camera is off.';
           resChips.replaceChildren();
           return;
         }
@@ -2095,10 +2096,10 @@
         const h = settings.height || cameraVideo.videoHeight;
         resVal.textContent = w && h ? Math.min(w,h) + 'p' : 'Auto';
         const fps = settings.frameRate ? ' · ' + Math.round(settings.frameRate) + ' fps' : '';
-        const lens = settings.facingMode ? lensName(settings.facingMode) : 'Kamera aktif';
+        const lens = settings.facingMode ? lensName(settings.facingMode) : 'Camera active';
         resInfo.textContent = lens + ' · ' + w + '×' + h + fps +
-          ' · Pratonton ' + cameraVideo.videoWidth + '×' + cameraVideo.videoHeight +
-          '. Resolusi pilihan ialah sasaran.';
+          ' · Preview ' + cameraVideo.videoWidth + '×' + cameraVideo.videoHeight +
+          '. The selected resolution is a target.';
       }
 
       function renderResChips() {
@@ -2254,11 +2255,11 @@
         configureAudioSession(false);
         updateMicStatus();
         statusDot.className = 'status-dot';
-        statusText.textContent = 'Mod skrip';
-        resInfo.textContent = 'Kamera belum aktif.';
+        statusText.textContent = 'Script mode';
+        resInfo.textContent = 'Camera is off.';
         fallbackMsg.textContent = err?.name === 'NotAllowedError'
-          ? 'Benarkan akses kamera dan mikrofon dalam tetapan pelayar.'
-          : 'Pratonton kamera tidak tersedia. Cuba aktifkan kamera semula.';
+          ? 'Allow camera and microphone access in your browser settings.'
+          : 'Camera preview is unavailable. Try turning on the camera again.';
         cameraFallback.classList.add('visible');
       }
 
@@ -2319,7 +2320,7 @@
           const changed = () => {
             if (!stream?.getAudioTracks().includes(audio)) return;
             updateMicStatus();
-            if (isRecording && state.micEnabled && !micReady()) showToast('Mikrofon terganggu — semak audio rakaman.');
+            if (isRecording && state.micEnabled && !micReady()) showToast('Microphone interrupted — check the recording audio.');
             if (micReady()) { if (micTrack !== audio || !audioCtx) setupMicMeter(); else resumeAudio(); }
           };
           for (const event of ['mute', 'unmute', 'ended']) audio.addEventListener(event, changed);
@@ -2349,7 +2350,7 @@
           if (next !== cameraVideo || !stream || cameraBusy || isRecording || finishing) return;
           const ready = cameraReady();
           statusDot.className = ready ? 'status-dot ready' : 'status-dot';
-          statusText.textContent = ready ? 'Sedia' : 'Terhenti';
+          statusText.textContent = ready ? 'Ready' : 'Stopped';
           if (!ready) {
             cameraCanvas.classList.remove('visible');
             scheduleCameraRecovery();
@@ -2366,12 +2367,12 @@
       async function startCamera(mode = state.facingMode, target = state[resKey(mode)]) {
         if (cameraBusy) return false;
         if (isRecording || isCountingDown || finishing) {
-          showToast('Tunggu rakaman atau kira detik selesai');
+          showToast('Wait for the recording or countdown to finish.');
           return false;
         }
         if (!navigator.mediaDevices?.getUserMedia) {
           cameraFailure();
-          fallbackMsg.textContent = 'Buka melalui HTTPS dalam pelayar yang menyokong kamera.';
+          fallbackMsg.textContent = 'Open this page over HTTPS in a browser that supports camera access.';
           return false;
         }
         const previous = activeMode;
@@ -2379,7 +2380,7 @@
         const switching = !!previous && mode !== previous;
         cameraBusy = flipCameraBtn.disabled = retryCameraBtn.disabled = true;
         statusDot.className = 'status-dot';
-        statusText.textContent = 'Memuat…';
+        statusText.textContent = 'Loading…';
         cameraFallback.classList.remove('visible');
         try {
           stopCameraStream();
@@ -2399,10 +2400,10 @@
           updateResInfo();
           setupMicMeter();
           statusDot.className = 'status-dot ready';
-          statusText.textContent = 'Sedia';
+          statusText.textContent = 'Ready';
           requestWakeLock();
-          if (restored) showToast('Pertukaran gagal. Kamera diaktifkan semula.');
-          else if (switching) showToast(trackInfo(currentTrack()).facingMode ? lensName(actual) : 'Kamera ditukar');
+          if (restored) showToast('Camera switch failed. The previous camera was restored.');
+          else if (switching) showToast(trackInfo(currentTrack()).facingMode ? lensName(actual) : 'Camera switched.');
           return !restored;
         } catch (err) {
           cameraFailure(err);
@@ -2428,7 +2429,7 @@
       // Smooth teleprompter scrolling
       function updateScrollBtnUI() {
         playScrollBtn.classList.toggle('active', isScrolling);
-        playScrollLabel.textContent = isScrolling ? 'Jeda' : 'Skrol';
+        playScrollLabel.textContent = isScrolling ? 'Pause' : 'Scroll';
         playScrollIcon.innerHTML = isScrolling
           ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
           : '<polygon points="6 4 20 12 6 20 6 4"/>';
@@ -2494,7 +2495,7 @@
         stopScroll();
         scrollFloat = 0;
         prompterViewport.scrollTop = 0;
-        showToast('Skrip kembali ke atas');
+        showToast('Script reset to top.');
       }
 
       // Sync manual touch drag scroll position
@@ -2556,7 +2557,7 @@
         resetRecordingUI();
         if (interrupted) recoveryNeeded = true;
         if (!session.chunks.length) {
-          showToast('Tiada data video diterima. Cuba rakam semula.');
+          showToast('No video data was received. Record again.');
           scheduleCameraRecovery();
           return;
         }
@@ -2580,7 +2581,7 @@
           downloadLink.download = filename;
           previewMeta.textContent = formatTime((session.endedAt - session.startedAt) / 1000) +
             ' · ' + ext.toUpperCase() + ' · ' + formatBytes(blob.size) +
-            (interrupted ? ' · Rakaman terganggu — semak video' : '');
+            (interrupted ? ' · Recording interrupted — check the video' : '');
           // canShare may throw on WebKit; the download path must always remain available.
           let canShare = false;
           try {
@@ -2593,22 +2594,22 @@
           showLastRecording();
           previewVideo.src = url;
         } catch (error) {
-          showToast('Gagal menyediakan video. Cuba rakam semula.');
+          showToast('Could not prepare the video. Record again.');
           scheduleCameraRecovery();
         }
       }
 
       function beginRecording() {
         if (state.micEnabled && !micReady()) {
-          showToast('Mikrofon belum sedia. Aktifkan semula dalam Tetapan atau senyapkan untuk video tanpa suara.');
+          showToast('Microphone is not ready. Re-enable it in Settings or mute it to record without sound.');
           return;
         }
         if (recordingSession || finishing || cameraBusy || !cameraReady()) {
-          showToast('Aktifkan kamera dahulu untuk merakam');
+          showToast('Turn on the camera before recording.');
           return;
         }
         if (typeof MediaRecorder === 'undefined') {
-          showToast('Pelayar ini tidak menyokong rakaman video');
+          showToast('This browser does not support video recording.');
           return;
         }
 
@@ -2622,7 +2623,7 @@
           recorder = new MediaRecorder(stream, recOpts);
         } catch (e) {
           try { recorder = new MediaRecorder(stream); }
-          catch { showToast('Gagal memulakan perakam video'); return; }
+          catch { showToast('Could not start the video recorder.'); return; }
         }
         const MAX_RAM_WARN_BYTES = 150 * 1024 * 1024;
         const session = { recorder, mimeType, chunks: [], bytes: 0, sizeWarned: false, startedAt: Date.now(), endedAt: 0, watchdog: null, interrupted: false };
@@ -2633,7 +2634,7 @@
             session.bytes += ev.data.size;
             if (!session.sizeWarned && session.bytes >= MAX_RAM_WARN_BYTES) {
               session.sizeWarned = true;
-              showToast('Saiz rakaman besar (' + formatBytes(session.bytes) + '). Hentikan segera untuk elak kehilangan data.');
+              showToast('Recording size is large (' + formatBytes(session.bytes) + '). Stop now to prevent data loss.');
             }
           }
         };
@@ -2652,7 +2653,7 @@
         } catch {
           recordingSession = null;
           recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
-          showToast('Gagal memulakan rakaman');
+          showToast('Could not start recording.');
           return;
         }
         isRecording = true;
@@ -2679,7 +2680,7 @@
         recordingFrame.classList.remove('visible');
         shutterBtn.disabled = false;
         statusDot.className = cameraReady() ? 'status-dot ready' : 'status-dot';
-        statusText.textContent = cameraReady() ? 'Sedia' : (stream ? 'Terhenti' : 'Mod skrip');
+        statusText.textContent = cameraReady() ? 'Ready' : (stream ? 'Stopped' : 'Script mode');
       }
 
       function stopRecording() {
@@ -2689,7 +2690,7 @@
         session.endedAt = Date.now();
         resetRecordingUI();
         shutterBtn.disabled = true;
-        statusText.textContent = 'Memproses…';
+        statusText.textContent = 'Processing…';
         cameraCanvas.classList.remove('visible');
         // Safari can fail to emit stop after an orientation or camera interruption.
         // Release the UI even then, preserving any chunks that actually arrived.
@@ -2766,7 +2767,7 @@
 
       function handleShutterClick() {
         if (previewBackdrop.classList.contains('open')) return;
-        if (finishing) { showToast('Video sedang diproses…'); return; }
+        if (finishing) { showToast('Processing video…'); return; }
         if (isCountingDown) {
           cancelCountdown();
           return;
@@ -2776,21 +2777,21 @@
           return;
         }
         if (cameraBusy) {
-          showToast('Tunggu kamera sedia dahulu');
+          showToast('Wait for the camera to be ready.');
           return;
         }
         if (!stream) {
           startCamera();
-          showToast('Sila benarkan akses kamera dahulu');
+          showToast('Allow camera access first.');
           return;
         }
         if (!cameraReady()) {
-          showToast('Memulihkan pratonton kamera…');
+          showToast('Restoring camera preview…');
           startCamera();
           return;
         }
         if (state.micEnabled && !micReady()) {
-          showToast('Mikrofon belum sedia — semak Tetapan.');
+          showToast('Microphone is not ready. Check Settings.');
           return;
         }
         if (state.countdown === 0) {
@@ -2859,7 +2860,7 @@
 
       async function retryMicrophone() {
         if (cameraBusy || isRecording || isCountingDown || finishing) {
-          showToast('Tunggu rakaman selesai dahulu'); return;
+          showToast('Wait for the current recording to finish.'); return;
         }
         state.micEnabled = true;
         configureAudioSession();
@@ -2868,7 +2869,7 @@
         retryMicBtn.disabled = true;
         try {
           await startCamera();
-          showToast(micReady() ? 'Mikrofon sedia' : 'Mikrofon belum tersedia. Semak kebenaran iPhone.');
+          showToast(micReady() ? 'Microphone ready.' : 'Microphone is not available yet. Check your browser or system microphone permissions.');
         } finally { retryMicBtn.disabled = false; }
       }
       retryMicBtn.addEventListener('click', retryMicrophone);
@@ -2878,7 +2879,7 @@
         persistState();
         if (state.micEnabled && !micReady() && !isRecording && !finishing && !isCountingDown) { retryMicrophone(); return; }
         if (state.micEnabled) { configureAudioSession(); resumeAudio(); }
-        showToast(state.micEnabled ? (micReady() ? 'Mikrofon sedia' : 'Mikrofon belum tersedia') : 'Mikrofon disenyapkan');
+        showToast(state.micEnabled ? (micReady() ? 'Microphone ready.' : 'Microphone is not available yet.') : 'Microphone muted.');
       });
 
       flipCameraBtn.addEventListener('click', () => {
@@ -2907,7 +2908,7 @@
 
       scriptInput.addEventListener('input', (e) => {
         state.script = e.target.value;
-        prompterTrack.textContent = state.script.trim() || 'Tekan butang Skrip di bawah untuk masukkan teks anda.';
+        prompterTrack.textContent = state.script.trim() || 'Select Script to add your text.';
         updateScriptStats();
         persistState();
       });
@@ -2915,7 +2916,7 @@
       clearScriptBtn.addEventListener('click', () => {
         state.script = '';
         scriptInput.value = '';
-        prompterTrack.textContent = 'Tekan butang Skrip di bawah untuk masukkan teks anda.';
+        prompterTrack.textContent = 'Select Script to add your text.';
         updateScriptStats();
         persistState();
         scriptInput.focus();
@@ -3018,13 +3019,13 @@
             title: recordedFile.name
           });
         } catch (e) {
-          if (e?.name !== 'AbortError') showToast('Perkongsian gagal. Cuba Muat Turun atau Simpan ke Files.');
+          if (e?.name !== 'AbortError') showToast('Sharing failed. Use Download instead.');
         }
       });
 
       downloadLink.addEventListener('click', e => {
         if (!recordedBlob) e.preventDefault();
-        else showToast('Semak Downloads atau aplikasi Files.');
+        else showToast('Check the Downloads folder or the Files app.');
       });
 
       function closePreview() {
@@ -3177,7 +3178,7 @@
         setCustomPos(-1, -1);
         applyPrompterPosition();
         persistState();
-        showToast('Kedudukan kembali ke atas');
+        showToast('Position reset to top.');
       });
 
       document.querySelectorAll('#posChips .chip').forEach((chip) => {
@@ -3312,10 +3313,10 @@
       if ('serviceWorker' in navigator && window.isSecureContext) {
         navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
           .then(() => navigator.serviceWorker.ready)
-          .then(() => { offline.textContent = 'PrompterCam sedia digunakan di luar talian.'; })
-          .catch(() => { offline.textContent = 'Mod luar talian belum tersedia.'; });
+          .then(() => { offline.textContent = 'PrompterCam is ready to use offline.'; })
+          .catch(() => { offline.textContent = 'Offline mode is not available yet.'; });
       } else {
-        offline.textContent = 'Pelayar ini tidak menyokong mod luar talian.';
+        offline.textContent = 'This browser does not support offline mode.';
       }
     })();
   </script>

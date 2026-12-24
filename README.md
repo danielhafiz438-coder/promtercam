@@ -1,38 +1,38 @@
 # PrompterCam
 
-Aplikasi web teleprompter & perakam video satu fail (PWA) — baca skrip dan rakam terus daripada kamera peranti tanpa backend.
+A single-file teleprompter and video recorder web app (PWA). Read a script and record directly from your device camera, with no backend.
 
 Live: https://danielhafiz438-coder.github.io/promtercam/
 
-## Video Iklan
+## Promo Video
 
-[Tonton atau muat turun iklan PrompterCam (15 saat, MP4)](media/PrompterCam-15s.mp4)
+[Watch or download the PrompterCam ad (15 seconds, MP4)](media/PrompterCam-15s.mp4)
 
-Iklan motion graphics menegak yang memaparkan antaramuka sebenar PrompterCam, dengan muzik dan kesan bunyi asal.
+A vertical motion-graphics ad featuring the PrompterCam interface, with original music and sound effects.
 
-## Ciri Utama
-- Pratonton kamera dengan teleprompter boleh seret & ubah saiz (portrait & landscape)
-- Kira detik dengan bunyi alert, auto-skrol, dan meter paras mikrofon
-- Simpan/kongsi video terus ke Photos atau muat turun (`mp4`/`webm`)
-- Sokongan PWA & mod luar talian (`sw.js` hanya cache fail shell awam)
+## Key Features
+- Camera preview with a draggable, resizable teleprompter (portrait and landscape)
+- Countdown with an alert sound, auto-scroll, and a microphone level meter
+- Save recordings to Photos, share them, or download them as `mp4`/`webm`
+- PWA support and offline mode (`sw.js` only caches public shell files)
 
-## Kekunci Pintas (Desktop)
-- `Space` — Mula / jeda skrol
-- `R` — Mula / henti rakaman
-- `ArrowUp` / `ArrowDown` — Lajukan / perlahankan skrol
-- `+` / `-` — Besarkan / kecilkan tulisan
-- `Escape` — Tutup panel skrip/tetapan atau pratonton rakaman
+## Keyboard Shortcuts (Desktop)
+- `Space` — Start / pause scrolling
+- `R` — Start / stop recording
+- `ArrowUp` / `ArrowDown` — Increase / decrease scroll speed
+- `+` / `-` — Increase / decrease font size
+- `Escape` — Close the script/settings panel or recording preview
 
-## Semakan Asas
+## Smoke Test
 ```bash
 node --test tests/smoke.test.mjs
 ```
 
-## Had Diketahui
-- Bitrate video dihadkan maksimum 20 Mbps (4K: 20 Mbps, 1440p: 16 Mbps, 1080p: 10 Mbps, 720p: 5 Mbps, 480p: 2.5 Mbps).
-- Rakaman disimpan dalam RAM pelayar sehingga selesai; amaran dipaparkan apabila saiz mencecah ~150 MB.
-- Untuk rakaman panjang dalam 4K pada iPhone/iOS Safari, pertimbangkan resolusi 1080p atau bahagikan kepada beberapa klip.
+## Known Limits
+- Video bitrate is capped at 20 Mbps (4K: 20 Mbps, 1440p: 16 Mbps, 1080p: 10 Mbps, 720p: 5 Mbps, 480p: 2.5 Mbps).
+- Recordings stay in browser memory until you record again or close the app; a warning appears once a recording reaches about 150 MB.
+- For long 4K recordings on iPhone or iOS Safari, record in 1080p or split the recording into shorter clips.
 
-## Penyumbang
-- [@danielhafiz438-coder](https://github.com/danielhafiz438-coder) — Pencipta & penyelenggara
-- Antigravity — Audit kod & pembaikan kestabilan (`fix/audit-findings`)
+## Contributors
+- [@danielhafiz438-coder](https://github.com/danielhafiz438-coder) — Creator and maintainer
+- Antigravity — Code audit and stability fixes (`fix/audit-findings`)
